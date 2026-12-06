@@ -82,7 +82,7 @@ function substep(st, input, course, dt) {
   } else {
     // 曲がっている間は加速がにぶる（4本足で踏ん張りながら曲がるので）
     const room = p.topSpeed - st.speed;
-    st.speed += p.accel * (1 - 0.65 * Math.abs(steer)) * dt * Math.min(1, Math.max(room, 0) / 2);
+    st.speed += p.accel * Math.max(0, 1 - Math.abs(steer)) * dt * Math.min(1, Math.max(room, 0) / 2);
   }
   // ドリフト明けの加速
   let cap = p.topSpeed;
@@ -109,6 +109,8 @@ function substep(st, input, course, dt) {
     omega = steer * p.turnRate;
     const bonus = st.mode === 'drift' ? DRIFT_TURN_BONUS : 1;
     const limit = (p.grip * LATERAL_G * bonus) / v;
+    // 曲がれる限界より強く曲がろうとすると、足がすべって速さが落ちる（そのぶん次は曲がりやすい）
+    if (Math.abs(omega) > limit && st.mode === 'run') st.speed -= Math.min(1, Math.abs(omega) / limit - 1) * 6 * dt;
     omega = Math.max(-limit, Math.min(limit, omega));
   }
   const dsdt = (v * Math.cos(st.yaw)) / Math.max(0.3, 1 - k * st.lat);
@@ -137,8 +139,10 @@ function substep(st, input, course, dt) {
 
   // --- 壁 ---
   if (Math.abs(st.lat) > half) {
+    // 当たる角度が浅いほど、速さは落ちない（かすっただけなら 0.9 倍、正面からなら 0.5 倍）
+    const into = Math.min(1, Math.abs(Math.sin(st.yaw)) / 0.6);
     st.lat = Math.sign(st.lat) * (half - 0.05);
-    st.speed = Math.max(st.speed * 0.6, MIN_SPEED);
+    st.speed = Math.max(st.speed * (0.9 - 0.4 * into), MIN_SPEED);
     st.yaw *= 0.3;
     st.slip *= 0.3;
     st.mode = 'bump';

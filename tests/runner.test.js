@@ -167,3 +167,26 @@ test('加速しても最高速の 1.08 倍まで、そのあと最高速に戻�
   expect(max).toBeLessThanOrEqual(PARAMS.kobitokaba.topSpeed * 1.08 + 1e-6);
   expect(st.speed).toBeCloseTo(PARAMS.kobitokaba.topSpeed, 0);
 });
+
+test('曲がりやすさ: 半径13mのヘアピンに 14m/s(約50km/h) で入っても、スティックだけで壁に当たらず曲がれる', () => {
+  const pin = buildCourse([{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -20 }, ...arc(13, Math.PI, 60).map((p) => ({ x: p.x, y: 0, z: p.z - 25 })), { x: -26, y: 0, z: 10 }]);
+  let st = { ...createRunner('kobitokaba', 15, 0), speed: 14 };
+  let bumped = false;
+  for (let i = 0; i < 60 * 3; i++) {
+    // 人がやるように、カーブに合わせてスティックを加減する
+    const k = pin.curvatureAt(st.s + 2);
+    const want = (k * st.speed - st.yaw * 3 - st.lat * 0.4) / ((1.3 * 12) / Math.max(st.speed, 1));
+    st = stepRunner(st, { steer: Math.max(-1, Math.min(1, want)), brace: false, tap: false }, pin, 1 / 60);
+    if (st.mode === 'bump') bumped = true;
+    if (st.s > 70) break;
+  }
+  expect(bumped).toBe(false);
+});
+
+test('ガードレールに浅くかすっただけなら、速さはあまり落ちない（8割以上）', () => {
+  let st = { ...createRunner('kobitokaba', 0, 2.8), speed: 25, yaw: 0.12 };
+  st = stepRunner(st, { steer: 0, brace: false, tap: false }, straight, 1 / 30);
+  for (let i = 0; i < 10 && st.mode !== 'bump'; i++) st = stepRunner(st, { steer: 0, brace: false, tap: false }, straight, 1 / 60);
+  expect(st.mode).toBe('bump');
+  expect(st.speed).toBeGreaterThan(25 * 0.8);
+});
