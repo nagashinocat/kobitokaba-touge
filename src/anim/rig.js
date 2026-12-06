@@ -5,6 +5,10 @@ const BASE = import.meta.env?.BASE_URL ?? '/';
 export const MODEL_INFO = {
   kobitokaba: { url: `${BASE}assets/models/kobitokaba.glb`, height: 0.9, eyeColor: 0xfff1d6, body: 0x6b5a5e, eyeAt: { x: 0.2, y: 1.12, z: 0.98 } },
   rhino: { url: `${BASE}assets/models/rhino.glb`, height: 1.8, eyeColor: 0xff2a2a, body: 0x7d7f84, eyeAt: { x: 0.24, y: 1.2, z: 1.02 } },
+  giraffe: { url: `${BASE}assets/models/giraffe.glb`, height: 4.5, eyeColor: 0x5dff7a, body: 0xd9a548, eyeAt: { x: 0.06, y: 1.6, z: 0.4 } },
+  gorilla: { url: `${BASE}assets/models/gorilla.glb`, height: 1.6, eyeColor: 0xb86bff, body: 0x2c2c30, eyeAt: { x: 0.07, y: 1.36, z: 0.76 } },
+  panda: { url: `${BASE}assets/models/panda.glb`, height: 1.5, eyeColor: 0xffffff, body: 0xeeeeee, eyeAt: { x: 0.1, y: 1.42, z: 0.24 } },
+  kaba: { url: `${BASE}assets/models/kaba.glb`, height: 1.6, eyeColor: 0xffc53a, body: 0x8a6f72, eyeAt: { x: 0.2, y: 1.36, z: 1.33 } },
 };
 const SOURCE_HEIGHT = 1.7; // Meshy の書き出しは高さ 1.7 にそろっている
 
@@ -23,11 +27,28 @@ export function classifyBones(bones, bbox) {
     while (kids.get(out[out.length - 1]).length === 1) out.push(kids.get(out[out.length - 1])[0]);
     return out;
   };
+  // 脚＝3本以上つながった鎖で、その先（指の枝分かれも含む）が地面近くまで届くもの
   const isLeg = (n) => {
     const ch = mainChain(n);
-    const tip = by.get(ch[ch.length - 1]);
-    return kids.get(tip.name).length === 0 && ch.length >= 3 && tip.worldPos.y < 0.15 * height;
+    const lowest = Math.min(...subtree(n).map((m) => by.get(m).worldPos.y));
+    const end = by.get(ch[ch.length - 1]).worldPos.y;
+    return ch.length >= 3 && lowest < 0.2 * height && end < 0.35 * height;
   };
+  const meanX = (n) => { const t = subtree(n); return t.reduce((a, m) => a + by.get(m).worldPos.x, 0) / t.length; };
+
+  // 人型（Mixamo）の骨組み: 腕を前脚、脚を後ろ脚として扱う
+  if (by.has('mixamorig:Hips')) {
+    const chainFrom = (n) => (by.has(n) ? mainChain(n).slice(0, 4) : []);
+    return {
+      legs: {
+        fl: chainFrom('mixamorig:LeftShoulder'), fr: chainFrom('mixamorig:RightShoulder'),
+        bl: chainFrom('mixamorig:LeftUpLeg'), br: chainFrom('mixamorig:RightUpLeg'),
+      },
+      head: by.has('mixamorig:Head') ? 'mixamorig:Head' : null,
+      forward: 1,
+      biped: true,
+    };
+  }
 
   // 枝分かれする骨ごとに、脚の枝とそれ以外の枝を集める
   const groups = [];
@@ -51,9 +72,13 @@ export function classifyBones(bones, bbox) {
   const backPos = by.get(back.at.name).worldPos;
   const forward = headPos ? (headPos.z >= backPos.z ? 1 : -1) : 1;
   // 前向き +z のとき、動物の左は +x
-  const sideOf = (n) => (by.get(n).worldPos.x * forward > 0 ? 'l' : 'r');
+  // 左右は鎖の先まで含めた平均の x で決める（付け根が体の中心にある骨組みもあるため）
   const legs = { fl: [], fr: [], bl: [], br: [] };
-  for (const [g, fb] of [[front, 'f'], [back, 'b']]) for (const n of g.legs) legs[fb + sideOf(n)] = mainChain(n);
+  for (const [g, fb] of [[front, 'f'], [back, 'b']]) {
+    const [a, b] = [...g.legs].sort((p, q) => meanX(q) * forward - meanX(p) * forward);
+    legs[fb + 'l'] = mainChain(a).slice(0, 5);
+    legs[fb + 'r'] = mainChain(b).slice(0, 5);
+  }
   return { legs, head, forward };
 }
 

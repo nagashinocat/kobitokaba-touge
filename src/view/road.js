@@ -44,12 +44,12 @@ function grateTexture() {
 }
 
 // s に沿って横方向 [latA, latB] の帯を作る（latA > latB で左→右）
-function ribbon(course, latA, latB, yA, yB, vScale) {
-  const n = Math.floor(course.length / STEP) + 1;
+function ribbon(course, latA, latB, yA, yB, vScale, s0 = 0, s1 = course.length) {
+  const n = Math.floor((s1 - s0) / STEP) + 2;
   const pos = new Float32Array(n * 2 * 3), uv = new Float32Array(n * 2 * 2);
   const idx = [];
   for (let i = 0; i < n; i++) {
-    const s = Math.min(i * STEP, course.length);
+    const s = Math.min(s0 + i * STEP, s1);
     const a = course.toWorld(s, latA), b = course.toWorld(s, latB);
     pos.set([a.x, a.y + yA, a.z, b.x, b.y + yB, b.z], i * 6);
     uv.set([0, s / vScale, 1, s / vScale], i * 4);
@@ -86,9 +86,8 @@ export function buildRoadMesh(course) {
   const group = new THREE.Group();
   const half = course.width / 2, gw = course.gutterWidth;
 
-  // 地面（道の下、広め）
-  const ground = new THREE.Mesh(ribbon(course, 12, -12, -0.35, -0.35, 40), new THREE.MeshLambertMaterial({ color: 0x1d2a18 }));
-  group.add(ground);
+  // 地面: コース全体を覆う斜面（道の高さから滑らかにつなぐ）
+  group.add(buildTerrain(course));
 
   // 舗装（側溝の内側まで）
   const asphalt = new THREE.MeshLambertMaterial({ map: asphaltTexture() });
@@ -125,33 +124,14 @@ export function buildRoadMesh(course) {
   posts.count = pi;
   group.add(posts);
 
-  // 杉林（両側の奥に、円錐を重ねた木）
-  const rnd = seeded(7);
-  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.25, 2.5, 5);
-  const leafGeo = new THREE.ConeGeometry(1.6, 7, 6);
-  const nTrees = Math.floor(course.length / 6) * 2;
-  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x3b2a1e }), nTrees);
-  const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ color: 0x1f3a26 }), nTrees);
-  let ti = 0;
-  const q = new THREE.Quaternion(), sc = new THREE.Vector3();
-  for (let s = 0; s < course.length && ti < nTrees; s += 6) {
-    for (const side of [1, -1]) {
-      const lat = side * (half + 4 + rnd() * 14);
-      const p = course.toWorld(s + rnd() * 5, lat);
-      // 隣の区間の道に木が生えないように、最寄りの道からの距離を確認
-      const proj = course.project(p.x, p.z, s, course.length);
-      if (Math.abs(proj.lat) < half + 2.5) continue;
-      const h = 0.8 + rnd() * 0.6;
-      sc.set(h, h, h);
-      m.compose(new THREE.Vector3(p.x, p.y - 0.3 + 1.25 * h, p.z), q, sc);
-      trunks.setMatrixAt(ti, m);
-      m.compose(new THREE.Vector3(p.x, p.y - 0.3 + (2.5 + 3.5) * h, p.z), q, sc);
-      leaves.setMatrixAt(ti, m);
-      ti++;
-    }
+  // 杉林（道のすぐ外から奥まで、すきまなく）
+  group.add(buildForest(course));
+
+  // ヘアピンの赤い滑り止め舗装と白いゼブラ、矢印板
+  for (const r of hairpinRanges(course)) {
+    group.add(new THREE.Mesh(ribbon(course, half - gw, -(half - gw), 0.015, 0.015, 8, r.s0, r.s1), redPaintMaterial()));
+    group.add(chevrons(course, r));
   }
-  trunks.count = leaves.count = ti;
-  group.add(trunks, leaves);
 
   // カーブミラーと「落石注意」の看板
   const props = new THREE.Group();
@@ -208,5 +188,157 @@ function makeRockSign(course, s, lat) {
   sign.position.set(0, 2.1, 0.05);
   g.add(pole, sign);
   orient(g, course, s, lat);
+  return g;
+}
+
+// 地形: 格子の各点の高さを、近くの道の高さから距離の重みで決める
+function buildTerrain(course) {
+  const pts = [];
+  for (let s = 0; s <= course.length; s += 4) pts.push(course.pointAt(s));
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+  const pad = 120, cell = 5;
+  minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
+  const nx = Math.ceil((maxX - minX) / cell) + 1, nz = Math.ceil((maxZ - minZ) / cell) + 1;
+  const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3);
+  const rnd = seeded(3);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = minX + i * cell, z = minZ + j * cell;
+    let wsum = 0, hsum = 0, dmin = Infinity;
+    for (const p of pts) {
+      const d2 = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d2 < dmin) dmin = d2;
+      const w = 1 / (d2 + 25) ** 1.5;
+      wsum += w; hsum += w * p.y;
+    }
+    const d = Math.sqrt(dmin);
+    // 道から離れるほど、谷側は下がり山側は上がる…の代わりに、ゆるく凸凹させる
+    const bump = d > 8 ? Math.sin(x * 0.05) * Math.cos(z * 0.04) * Math.min(1, (d - 8) / 40) * 4 : 0;
+    const k = (j * nx + i) * 3;
+    pos[k] = x; pos[k + 1] = hsum / wsum - (d < 6 ? 0.35 : 0.2 + d * 0.01) + bump; pos[k + 2] = z;
+    const g = 0.75 + rnd() * 0.5;
+    col[k] = 0.10 * g; col[k + 1] = 0.16 * g; col[k + 2] = 0.09 * g;
+  }
+  const idx = [];
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.userData.heightAt = (x, z) => {
+    const i = Math.max(0, Math.min(nx - 1, Math.round((x - minX) / cell)));
+    const j = Math.max(0, Math.min(nz - 1, Math.round((z - minZ) / cell)));
+    return pos[(j * nx + i) * 3 + 1];
+  };
+  course.terrain = mesh;
+  return mesh;
+}
+
+function buildForest(course) {
+  const half = course.width / 2;
+  const rnd = seeded(7);
+  const spots = [];
+  for (let s = 0; s < course.length; s += 2.2) {
+    for (const side of [1, -1]) {
+      for (let layer = 0; layer < 3; layer++) {
+        const lat = side * (half + 3 + layer * 7 + rnd() * 7);
+        const p = course.toWorld(s + rnd() * 2, lat);
+        const proj = course.project(p.x, p.z, s, course.length);
+        if (Math.abs(proj.lat) < half + 2.5) continue; // 別の区間の道の上には生やさない
+        spots.push(p);
+      }
+    }
+  }
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 3, 5);
+  const leafGeo = new THREE.ConeGeometry(1.5, 8, 6);
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x3b2a1e }), spots.length);
+  const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ color: 0x1d3a24 }), spots.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), c = new THREE.Color();
+  const ground = course.terrain?.userData.heightAt;
+  spots.forEach((p, i) => {
+    const h = 0.8 + rnd() * 0.7;
+    const y = ground ? ground(p.x, p.z) : p.y - 0.3;
+    sc.set(h, h * (0.9 + rnd() * 0.4), h);
+    m.compose(new THREE.Vector3(p.x, y + 1.5 * h, p.z), q, sc);
+    trunks.setMatrixAt(i, m);
+    m.compose(new THREE.Vector3(p.x, y + (3 + 3.6) * h, p.z), q, sc);
+    leaves.setMatrixAt(i, m);
+    leaves.setColorAt(i, c.setHSL(0.36 + rnd() * 0.05, 0.4, 0.13 + rnd() * 0.06));
+  });
+  const g = new THREE.Group();
+  g.add(trunks, leaves);
+  return g;
+}
+
+// ヘアピン（強いカーブ）の区間。前後に少し余裕をもたせる
+export function hairpinRanges(course, kMin = 1 / 25, margin = 10) {
+  const out = [];
+  let cur = null;
+  for (let s = 0; s <= course.length; s += 1) {
+    const hot = Math.abs(course.curvatureAt(s)) > kMin;
+    if (hot && !cur) cur = { s0: s, s1: s, k: 0 };
+    if (hot) { cur.s1 = s; if (Math.abs(course.curvatureAt(s)) > Math.abs(cur.k)) cur.k = course.curvatureAt(s); }
+    if (!hot && cur) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  return out.map((r) => ({ ...r, s0: Math.max(0, r.s0 - margin), s1: Math.min(course.length, r.s1 + margin) }));
+}
+
+let redMat = null;
+function redPaintMaterial() {
+  if (redMat) return redMat;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#8e2f2a'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1500; i++) {
+    const v = Math.random();
+    g.fillStyle = `rgba(${120 + v * 60},${40 + v * 20},${36 + v * 20},0.6)`;
+    g.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5);
+  }
+  // 両端の白いゼブラ（斜めの縞）
+  g.fillStyle = 'rgba(240,238,230,0.9)';
+  for (let y = -16; y < 144; y += 16) {
+    for (const x0 of [0, 112]) {
+      g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + 16, y + 8); g.lineTo(x0 + 16, y + 14); g.lineTo(x0, y + 6); g.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  redMat = new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -1 });
+  return redMat;
+}
+
+let chevronTex = null;
+function chevrons(course, r) {
+  if (!chevronTex) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = '#1d4fa8'; g.fillRect(0, 0, 64, 96);
+    g.fillStyle = '#fff';
+    g.beginPath(); g.moveTo(14, 16); g.lineTo(46, 48); g.lineTo(14, 80); g.lineTo(26, 80); g.lineTo(58, 48); g.lineTo(26, 16); g.fill();
+    chevronTex = new THREE.CanvasTexture(c);
+    chevronTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const g = new THREE.Group();
+  const half = course.width / 2;
+  const outside = -Math.sign(r.k);
+  for (let s = r.s0 + 8; s < r.s1 - 6; s += 7) {
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshLambertMaterial({ map: chevronTex, side: THREE.DoubleSide }));
+    const p = course.toWorld(s, outside * (half + 0.7));
+    const t = course.tangentAt(s);
+    sign.position.set(p.x, p.y + 1.15, p.z);
+    sign.rotation.y = Math.atan2(t.x, t.z) + Math.PI; // 表を走ってくる側へ
+    // 矢印の向き: 曲がる方向を指す
+    if (r.k > 0) sign.scale.x = -1;
+    g.add(sign);
+  }
   return g;
 }

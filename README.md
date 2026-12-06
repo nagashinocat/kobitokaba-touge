@@ -16,7 +16,7 @@ npx vitest run   # テスト
 npm run build    # dist/ に書き出し
 ```
 
-確認用URL: `?view=animals&bright=1`（動物を並べて見る）、`?run=2`（2本目から）
+確認用URL: `?view=animals&bright=1&animals=kobitokaba,rhino,giraffe,gorilla,panda,kaba`（動物を並べて見る）、`?run=2`（2本目から）、`?auto=1`（自動運転）
 
 ## コースデータ
 

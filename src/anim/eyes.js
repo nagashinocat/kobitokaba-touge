@@ -51,19 +51,24 @@ export function attachEyes(view, color, { withLight = false, length = 16 } = {})
   // uv.y を「目からの距離」に揃える
   const pos = beamGeo.attributes.position, uv = beamGeo.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setY(i, pos.getZ(i) / length);
-  const mat = beamMaterial(color, withLight ? 0.22 : 0.32);
+  const mat = beamMaterial(color, withLight ? 0.38 : 0.5);
   for (const x of [spread, -spread]) {
     const beam = new THREE.Mesh(beamGeo, mat);
     beam.position.x = x;
     beam.renderOrder = 10;
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    glow.scale.setScalar(Math.max(0.18, h * 0.22));
-    glow.position.x = x;
-    eyes.add(beam, glow);
+    // 目の光: 白い芯＋色のにじみ＋大きな淡い光の輪（遠くからでも目立つように）
+    const sprite = (c, size, opacity) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity }));
+      sp.scale.setScalar(size);
+      sp.position.set(x, 0, 0.03);
+      return sp;
+    };
+    const s0 = Math.max(0.5, h * 0.55);
+    eyes.add(beam, sprite(color, s0 * 2.2, 0.35), sprite(color, s0, 1), sprite(0xffffff, s0 * 0.28, 1));
   }
   let light = null;
   if (withLight) {
-    light = new THREE.SpotLight(color, 90, 45, 0.55, 0.65, 1.6);
+    light = new THREE.SpotLight(color, 150, 50, 0.55, 0.6, 1.5);
     light.position.set(0, 0, 0);
     light.target.position.set(0, -1.5, 12);
     eyes.add(light, light.target);

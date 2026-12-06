@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createScene } from './view/scene.js';
 import { buildRoadMesh } from './view/road.js';
+import { buildBackdrop } from './view/backdrop.js';
 import { buildCourse } from './course/course.js';
 import { latLonToLocal } from './course/geo.js';
 import { createRunner, stepRunner } from './sim/runner.js';
@@ -60,8 +61,12 @@ export function followCamera(st, course, dt, snap = false) {
 async function start() {
   const course = buildCourse(latLonToLocal(hakone.points));
   scene.add(buildRoadMesh(course));
+  scene.add(buildBackdrop(course, 'hakone'));
   const hud = createHud(document.getElementById('ui'));
   const controls = createControls(canvas);
+  const mapPts = [];
+  for (let s = 0; s <= course.length; s += 8) mapPts.push(course.pointAt(s));
+  hud.setupMinimap(mapPts);
   hud.show('<div class="sub">読み込み中…</div>');
   const [player, rival] = await Promise.all([loadAnimal('kobitokaba'), loadAnimal(RIVAL.name)]);
   attachEyes(player, MODEL_INFO.kobitokaba.eyeColor, { withLight: true });
@@ -181,6 +186,11 @@ async function start() {
     updateEyes(player);
     updateEyes(rival);
     followCamera(game.st, course, dt);
+    // ミニマップと速度メーター
+    const pp = course.toWorld(game.st.s, game.st.lat), rp = course.toWorld(game.rv.s, game.rv.lat);
+    const rc = '#' + new THREE.Color(MODEL_INFO[RIVAL.name].eyeColor).getHexString();
+    hud.updateMinimap([{ x: rp.x, z: rp.z, color: rc }, { x: pp.x, z: pp.z, color: '#fff1d6', r: 9 }]);
+    hud.setSpeed(game.st.speed * 3.6);
     renderer.render(scene, camera);
     // 後ろから迫られているときだけ、上にバックミラーを出す（目の光が迫ってくるのが見える）
     const behind = game.st.s - game.rv.s;
@@ -191,8 +201,9 @@ async function start() {
   const mirrorCam = new THREE.PerspectiveCamera(50, 2.4, 0.1, 200);
   function renderMirror() {
     const size = renderer.getSize(new THREE.Vector2());
-    const w = Math.round(size.x * 0.6), h = Math.round(w / 2.4);
-    const x = Math.round((size.x - w) / 2), y = Math.round(size.y - h - size.y * 0.06);
+    // 右上はミニマップなので、ミラーは左寄せ
+    const w = Math.round(Math.min(size.x - 140, size.x * 0.62)), h = Math.round(w / 2.4);
+    const x = 10, y = Math.round(size.y - h - 64);
     const p = course.toWorld(game.st.s, game.st.lat);
     const b = course.toWorld(Math.max(0, game.st.s - 20), game.st.lat * 0.5);
     mirrorCam.position.set(p.x, p.y + player.height * 1.1, p.z);
@@ -220,7 +231,8 @@ async function start() {
       if (game.countdown > 0) return;
     }
     if (game.phase !== 'running') return;
-    const input = controls.read(t);
+    // ?auto=1 は確認用の自動運転
+    const input = params.get('auto') ? rivalInput(game.st, course, 1) : controls.read(t);
     game.input = input;
     hud.setBrace(input.brace);
     game.st = stepRunner(game.st, input, course, dt);

@@ -11,9 +11,10 @@ export async function animalViewer({ renderer, scene, camera }) {
   const mode = p.get('mode') || 'run';
   if (p.get('bright')) scene.add(new THREE.AmbientLight(0xffffff, 2.5));
   const views = [];
-  for (const [i, n] of ['kobitokaba', 'rhino'].entries()) {
+  const names = (p.get('animals') || 'kobitokaba,rhino').split(',');
+  for (const [i, n] of names.entries()) {
     const v = await loadAnimal(n);
-    v.root.position.set(i ? -1.6 : 1.2, 0, 0);
+    v.root.position.set((names.length - 1) * 1.4 - i * 2.8, 0, 0);
     v.root.rotation.y = Number(p.get('rot') || 0.6);
     attachEyes(v, MODEL_INFO[n].eyeColor, { withLight: i === 0 });
     scene.add(v.root);

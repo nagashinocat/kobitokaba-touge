@@ -8,8 +8,11 @@ const css = `
 #ui .brace.on{background:rgba(255,190,80,.45)}
 #ui .arrow{position:absolute;top:50%;font-size:42px;opacity:.18;transform:translateY(-50%)}
 #ui .arrow.l{left:14px} #ui .arrow.r{right:14px}
-#ui .top{position:absolute;top:max(12px,env(safe-area-inset-top));left:0;right:0;text-align:center}
-#ui .gap{font-size:15px;opacity:.9}
+#ui .top{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;right:166px;text-align:left}
+#ui .gap{font-size:13px;opacity:.9;line-height:1.4}
+#ui canvas.minimap{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px;width:150px;height:100px;
+  border-radius:12px;background:rgba(5,8,18,.55);border:1px solid rgba(255,255,255,.18)}
+#ui canvas.speedo{position:absolute;left:10px;bottom:max(14px,env(safe-area-inset-bottom));width:min(26vw,118px);height:min(26vw,118px)}
 #ui .trick{position:absolute;top:28%;left:0;right:0;text-align:center;font-size:34px;font-weight:900;font-style:italic;letter-spacing:.06em;
   opacity:0;transition:opacity .25s, transform .25s;transform:scale(.8)}
 #ui .trick.show{opacity:1;transform:scale(1)}
@@ -34,12 +37,79 @@ export function createHud(root) {
     <div class="arrow l">◀</div><div class="arrow r">▶</div>
     <div class="brace">踏ん張り</div>
     <div class="top"><div class="gap"></div></div>
+    <canvas class="minimap" width="300" height="200"></canvas>
+    <canvas class="speedo" width="236" height="236"></canvas>
     <div class="trick"></div>
     <div class="count"></div>`;
   const $ = (s) => root.querySelector(s);
   let trickTimer = 0;
+  // ミニマップ: コースの形を一度だけ描き、毎フレーム点だけ描き足す
+  const mm = $('canvas.minimap'), mmx = mm.getContext('2d');
+  let mmBase = null, mmT = null;
+  // 速度メーター
+  const sp = $('canvas.speedo'), spx = sp.getContext('2d');
+  let lastKmh = -1;
   let overlay = null;
   return {
+    /** points: コースを等間隔に並べた {x,z}（ワールド座標） */
+    setupMinimap(points) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of points) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+      const pad = 18, W = mm.width, H = mm.height;
+      const k = Math.min((W - pad * 2) / (maxX - minX || 1), (H - pad * 2) / (maxZ - minZ || 1));
+      const ox = (W - (maxX - minX) * k) / 2, oz = (H - (maxZ - minZ) * k) / 2;
+      mmT = (x, z) => [ox + (x - minX) * k, oz + (z - minZ) * k];
+      mmBase = document.createElement('canvas');
+      mmBase.width = W; mmBase.height = H;
+      const g = mmBase.getContext('2d');
+      g.lineJoin = g.lineCap = 'round';
+      for (const [w, c] of [[9, 'rgba(0,0,0,.6)'], [5, 'rgba(230,230,240,.85)']]) {
+        g.beginPath();
+        points.forEach((p, i) => { const [a, b] = mmT(p.x, p.z); i ? g.lineTo(a, b) : g.moveTo(a, b); });
+        g.strokeStyle = c; g.lineWidth = w; g.stroke();
+      }
+      const [gx, gz] = mmT(points[points.length - 1].x, points[points.length - 1].z);
+      g.fillStyle = '#ffd36b'; g.fillRect(gx - 5, gz - 5, 10, 10); // ゴール
+    },
+    /** dots: [{x, z, color, r}] */
+    updateMinimap(dots) {
+      if (!mmBase) return;
+      mmx.clearRect(0, 0, mm.width, mm.height);
+      mmx.drawImage(mmBase, 0, 0);
+      for (const d of dots) {
+        const [a, b] = mmT(d.x, d.z);
+        mmx.beginPath(); mmx.arc(a, b, d.r ?? 8, 0, 7);
+        mmx.fillStyle = d.color; mmx.fill();
+        mmx.lineWidth = 3; mmx.strokeStyle = '#000'; mmx.stroke();
+      }
+    },
+    setSpeed(kmh) {
+      const v = Math.round(kmh);
+      if (v === lastKmh) return;
+      lastKmh = v;
+      const W = sp.width, c = W / 2, R = W * 0.44, max = 100;
+      const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+      spx.clearRect(0, 0, W, W);
+      spx.beginPath(); spx.arc(c, c, R + 6, 0, 7); spx.fillStyle = 'rgba(5,8,18,.6)'; spx.fill();
+      spx.lineWidth = 10; spx.lineCap = 'butt';
+      spx.beginPath(); spx.arc(c, c, R - 8, a0, a1); spx.strokeStyle = 'rgba(255,255,255,.15)'; spx.stroke();
+      const frac = Math.min(1, kmh / max);
+      spx.beginPath(); spx.arc(c, c, R - 8, a0, a0 + (a1 - a0) * frac);
+      spx.strokeStyle = frac > 0.8 ? '#ff6a3a' : '#ffd36b'; spx.stroke();
+      spx.fillStyle = 'rgba(255,255,255,.8)'; spx.font = '600 18px system-ui'; spx.textAlign = 'center'; spx.textBaseline = 'middle';
+      for (let t = 0; t <= max; t += 20) {
+        const a = a0 + (a1 - a0) * (t / max);
+        spx.fillText(String(t), c + Math.cos(a) * (R - 34), c + Math.sin(a) * (R - 34));
+      }
+      const a = a0 + (a1 - a0) * frac;
+      spx.strokeStyle = '#ff4a3a'; spx.lineWidth = 5; spx.lineCap = 'round';
+      spx.beginPath(); spx.moveTo(c, c); spx.lineTo(c + Math.cos(a) * (R - 14), c + Math.sin(a) * (R - 14)); spx.stroke();
+      spx.beginPath(); spx.arc(c, c, 7, 0, 7); spx.fillStyle = '#ff4a3a'; spx.fill();
+      spx.fillStyle = '#fff'; spx.font = '900 40px system-ui';
+      spx.fillText(String(v), c, c + R * 0.42);
+      spx.font = '600 15px system-ui'; spx.fillStyle = 'rgba(255,255,255,.7)';
+      spx.fillText('km/h', c, c + R * 0.74);
+    },
     setBrace(on) { $('.brace').classList.toggle('on', on); },
     setTop(text) { $('.gap').textContent = text; },
     setCount(text) { $('.count').textContent = text; },
@@ -67,7 +137,7 @@ export function createHud(root) {
     },
     hide() { overlay?.remove(); overlay = null; },
     setControlsVisible(v) {
-      for (const s of ['.brace', '.arrow.l', '.arrow.r']) $(s).style.display = v ? '' : 'none';
+      for (const s of ['.brace', '.arrow.l', '.arrow.r', 'canvas.speedo', 'canvas.minimap']) $(s).style.display = v ? '' : 'none';
     },
   };
 }

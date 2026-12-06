@@ -19,7 +19,7 @@ export function createScene(canvas) {
   moon.position.set(-40, 80, 30);
   scene.add(moon);
 
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
   // カメラ側からの弱い光（夜でも動物の形が見えるように）
   const fill = new THREE.DirectionalLight(0xc8d4ff, 0.9);
   fill.position.set(0, 1, 1);

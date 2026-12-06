@@ -1,0 +1,366 @@
+{
+ "bones": [
+  {
+   "name": "Bone_000",
+   "parent": null,
+   "worldPos": {
+    "x": 0.004,
+    "y": 0.965,
+    "z": -0.5432
+   },
+   "depth": 1
+  },
+  {
+   "name": "Bone_001",
+   "parent": "Bone_000",
+   "worldPos": {
+    "x": -0.004,
+    "y": 0.6954,
+    "z": -0.0991
+   },
+   "depth": 2
+  },
+  {
+   "name": "Bone_005",
+   "parent": "Bone_001",
+   "worldPos": {
+    "x": 0.004,
+    "y": 1.0443,
+    "z": -0.2815
+   },
+   "depth": 3
+  },
+  {
+   "name": "Bone_004",
+   "parent": "Bone_005",
+   "worldPos": {
+    "x": 0.004,
+    "y": 1.0284,
+    "z": 0.0278
+   },
+   "depth": 4
+  },
+  {
+   "name": "Bone_003",
+   "parent": "Bone_004",
+   "worldPos": {
+    "x": 0.004,
+    "y": 1.1156,
+    "z": 0.3291
+   },
+   "depth": 5
+  },
+  {
+   "name": "Bone_002",
+   "parent": "Bone_003",
+   "worldPos": {
+    "x": -0.004,
+    "y": 0.7271,
+    "z": 0.2022
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_016",
+   "parent": "Bone_002",
+   "worldPos": {
+    "x": 0.004,
+    "y": 1.4487,
+    "z": 0.6145
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_015",
+   "parent": "Bone_016",
+   "worldPos": {
+    "x": 0.004,
+    "y": 1.2584,
+    "z": 0.7493
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_014",
+   "parent": "Bone_015",
+   "worldPos": {
+    "x": 0.004,
+    "y": 1.1791,
+    "z": 0.8286
+   },
+   "depth": 9
+  },
+  {
+   "name": "Bone_021",
+   "parent": "Bone_002",
+   "worldPos": {
+    "x": -0.1546,
+    "y": 1.3139,
+    "z": 0.5273
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_020",
+   "parent": "Bone_021",
+   "worldPos": {
+    "x": -0.2894,
+    "y": 1.2266,
+    "z": 0.5273
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_019",
+   "parent": "Bone_020",
+   "worldPos": {
+    "x": -0.3766,
+    "y": 0.6954,
+    "z": 0.5511
+   },
+   "depth": 9
+  },
+  {
+   "name": "Bone_018",
+   "parent": "Bone_019",
+   "worldPos": {
+    "x": -0.3766,
+    "y": 0.3544,
+    "z": 0.6938
+   },
+   "depth": 10
+  },
+  {
+   "name": "Bone_017",
+   "parent": "Bone_018",
+   "worldPos": {
+    "x": -0.3846,
+    "y": 0.2513,
+    "z": 0.7018
+   },
+   "depth": 11
+  },
+  {
+   "name": "Bone_026",
+   "parent": "Bone_002",
+   "worldPos": {
+    "x": 0.1626,
+    "y": 1.3139,
+    "z": 0.5273
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_025",
+   "parent": "Bone_026",
+   "worldPos": {
+    "x": 0.2974,
+    "y": 1.2266,
+    "z": 0.5273
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_024",
+   "parent": "Bone_025",
+   "worldPos": {
+    "x": 0.3925,
+    "y": 0.6954,
+    "z": 0.5511
+   },
+   "depth": 9
+  },
+  {
+   "name": "Bone_023",
+   "parent": "Bone_024",
+   "worldPos": {
+    "x": 0.3925,
+    "y": 0.3544,
+    "z": 0.6938
+   },
+   "depth": 10
+  },
+  {
+   "name": "Bone_022",
+   "parent": "Bone_023",
+   "worldPos": {
+    "x": 0.3925,
+    "y": 0.2355,
+    "z": 0.7018
+   },
+   "depth": 11
+  },
+  {
+   "name": "Bone_009",
+   "parent": "Bone_001",
+   "worldPos": {
+    "x": 0.2815,
+    "y": 1.1156,
+    "z": -0.5432
+   },
+   "depth": 3
+  },
+  {
+   "name": "Bone_008",
+   "parent": "Bone_009",
+   "worldPos": {
+    "x": 0.2815,
+    "y": 0.4892,
+    "z": -0.7176
+   },
+   "depth": 4
+  },
+  {
+   "name": "Bone_007",
+   "parent": "Bone_008",
+   "worldPos": {
+    "x": 0.3132,
+    "y": 0.0769,
+    "z": -0.8841
+   },
+   "depth": 5
+  },
+  {
+   "name": "Bone_006",
+   "parent": "Bone_007",
+   "worldPos": {
+    "x": 0.3053,
+    "y": 0.061,
+    "z": -0.7731
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_028",
+   "parent": "Bone_006",
+   "worldPos": {
+    "x": 0.337,
+    "y": 0.0214,
+    "z": -0.7335
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_027",
+   "parent": "Bone_028",
+   "worldPos": {
+    "x": 0.3766,
+    "y": 0.0214,
+    "z": -0.6542
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_030",
+   "parent": "Bone_006",
+   "worldPos": {
+    "x": 0.2181,
+    "y": 0.0134,
+    "z": -0.789
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_029",
+   "parent": "Bone_030",
+   "worldPos": {
+    "x": 0.1546,
+    "y": 0.0293,
+    "z": -0.7176
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_013",
+   "parent": "Bone_001",
+   "worldPos": {
+    "x": -0.2656,
+    "y": 1.1156,
+    "z": -0.5432
+   },
+   "depth": 3
+  },
+  {
+   "name": "Bone_012",
+   "parent": "Bone_013",
+   "worldPos": {
+    "x": -0.2736,
+    "y": 0.4892,
+    "z": -0.7176
+   },
+   "depth": 4
+  },
+  {
+   "name": "Bone_011",
+   "parent": "Bone_012",
+   "worldPos": {
+    "x": -0.2974,
+    "y": 0.0769,
+    "z": -0.8841
+   },
+   "depth": 5
+  },
+  {
+   "name": "Bone_010",
+   "parent": "Bone_011",
+   "worldPos": {
+    "x": -0.3053,
+    "y": 0.061,
+    "z": -0.7652
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_032",
+   "parent": "Bone_010",
+   "worldPos": {
+    "x": -0.3291,
+    "y": 0.0214,
+    "z": -0.7335
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_031",
+   "parent": "Bone_032",
+   "worldPos": {
+    "x": -0.3687,
+    "y": 0.0293,
+    "z": -0.6542
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_034",
+   "parent": "Bone_010",
+   "worldPos": {
+    "x": -0.2101,
+    "y": 0.0134,
+    "z": -0.789
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_033",
+   "parent": "Bone_034",
+   "worldPos": {
+    "x": -0.1467,
+    "y": 0.0293,
+    "z": -0.7176
+   },
+   "depth": 8
+  }
+ ],
+ "bbox": {
+  "min": [
+   -0.6050233244895935,
+   -6.787548301190327e-09,
+   -1.014971375465393
+  ],
+  "max": [
+   0.605023205280304,
+   1.7000000476837158,
+   1.0149714946746826
+  ]
+ }
+}
