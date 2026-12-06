@@ -44,6 +44,9 @@ const css = `
   transform:translateX(-120%);animation:sheen 2.2s cubic-bezier(.6,0,.2,1) infinite}
 #ui button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#00f0ff,#ff2bd6)}
 #ui button:active{transform:scale(.97)}
+#ui a.btnlink{pointer-events:auto;display:block;text-align:center;text-decoration:none;font-size:19px;font-weight:900;font-style:italic;letter-spacing:.12em;
+  padding:13px 40px;color:#fff;background:linear-gradient(100deg,#111,#2a2a2a);clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.8);min-width:min(70vw,260px)}
 @keyframes sheen{0%{transform:translateX(-120%)}60%,100%{transform:translateX(120%)}}
 #ui .logo{position:relative;font-size:clamp(46px,15vw,72px);font-weight:900;font-style:italic;letter-spacing:.02em;line-height:1;color:#f4fdff;
   transform:skewX(-10deg);text-shadow:0 0 6px #fff,0 0 16px rgba(0,240,255,.95),0 0 34px rgba(0,240,255,.6),4px 4px 0 #ff2bd6,7px 7px 0 rgba(40,0,70,.9)}
@@ -216,9 +219,11 @@ export function createHud(root) {
       overlay.className = `center ${cls}`;
       overlay.innerHTML = html;
       for (const b of buttons) {
-        const el = document.createElement('button');
+        // href があるものは外へ開くリンク（X でシェアなど）
+        const el = document.createElement(b.href ? 'a' : 'button');
         el.textContent = b.label;
-        el.addEventListener('click', (e) => { e.stopPropagation(); b.onClick(); });
+        if (b.href) { el.href = b.href; el.target = '_blank'; el.rel = 'noopener'; el.className = 'btnlink'; }
+        el.addEventListener('click', (e) => { e.stopPropagation(); b.onClick?.(el); });
         el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
         overlay.appendChild(el);
       }
@@ -226,11 +231,11 @@ export function createHud(root) {
     },
     hide() { overlay?.remove(); overlay = null; },
     /** 峠選び。items: [{title, sub, locked, cleared, onClick}] */
-    showSelect(items) {
+    showSelect(items, heading = '峠をえらぶ') {
       overlay?.remove();
       overlay = document.createElement('div');
       overlay.className = 'center select';
-      overlay.innerHTML = '<div class="title" style="font-size:30px">峠をえらぶ</div>';
+      overlay.innerHTML = `<div class="title" style="font-size:30px">${heading}</div>`;
       items.forEach((it, i) => {
         const el = document.createElement('button');
         el.className = `item${it.locked ? ' locked' : ''}${it.cleared ? ' cleared' : ''}`;

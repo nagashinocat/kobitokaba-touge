@@ -18,7 +18,8 @@ import { resumeAction } from './flow.js';
 import { resolveContact } from './sim/contact.js';
 import { COURSES } from './courses.js';
 import { disposeGroup } from './view/dispose.js';
-import { loadProgress, saveCleared, isUnlocked, loadFlag, saveFlag } from './progress.js';
+import { loadProgress, saveCleared, isUnlocked, loadFlag, saveFlag, loadBest, saveBest } from './progress.js';
+import { formatTime, shareText, xShareUrl } from './timeattack.js';
 import { HOWTO_PAGES } from './ui/howto.js';
 import { chimeTick } from './ui/chime.js';
 import { createTitleScene } from './view/titleScene.js';
@@ -107,6 +108,7 @@ async function start() {
     def: null, course: null, world: null, hud, controls, player, rival: null, battle: createBattle(),
     st: null, rv: null, paused: false, phase: 'title', countdown: 0, input: null,
     progress: loadProgress(storage),
+    mode: 'battle', taTime: 0, bestMem: new Map(),
     title: { built: titleBuilt, scene: title },
   };
   window.__game = game; // デバッグ用
@@ -147,7 +149,7 @@ async function start() {
 
   async function enterCourse(def) {
     // 同じ峠ならそのまま（作り直さない）
-    if (def === game.def && game.course) { showIntro(); return; }
+    if (def === game.def && game.course) { (game.mode === 'ta' ? showTaIntro : showIntro)(); return; }
     hud.setControlsVisible(false);
     hud.show('<div class="sub">峠へ向かっています…</div>');
     game.course = null; // 準備ができるまで描かない
@@ -176,7 +178,7 @@ async function start() {
       if (built) disposeGroup(built.group);
       hud.show('<div class="big">読み込めませんでした</div><div class="sub">電波のよいところで、もう一度ためしてください。</div>', [
         { label: 'もう一度', onClick: () => enterCourse(def) },
-        { label: '峠選びへ', onClick: showSelect },
+        { label: '峠選びへ', onClick: () => showSelect() },
       ]);
       return;
     }
@@ -194,10 +196,22 @@ async function start() {
     game.rv = createRunner(def.rival, 6, 1.2);
     game.course = course;
     followCamera(game.st, course, 0, true);
-    showIntro();
+    (game.mode === 'ta' ? showTaIntro : showIntro)();
   }
 
   const setupRun = () => {
+    if (game.mode === 'ta') {
+      game.st = createRunner('kobitokaba', 6, 0);
+      game.rv = createRunner(game.def.rival, 6, 0);
+      game.taTime = 0;
+      game.countdown = 3;
+      game.phase = 'count';
+      controls.clear();
+      hud.hide();
+      hud.setControlsVisible(true);
+      followCamera(game.st, game.course, 0, true);
+      return;
+    }
     const b = game.battle;
     const playerLeads = b.leader === 'player';
     resetAi();
@@ -218,20 +232,60 @@ async function start() {
     game.phase = 'title';
     hud.setControlsVisible(false);
     hud.show(`<div class="logo" data-text="頭文字動物">頭文字動物</div><div class="tagline">コビトカバ、峠を攻める。</div>`, [
-      { label: 'はじめる', onClick: showSelect },
+      { label: 'ヌシと勝負', onClick: () => showSelect('battle') },
+      { label: 'タイムアタック', onClick: () => showSelect('ta') },
       { label: 'あそびかた', onClick: () => hud.showHowto(HOWTO_PAGES, showTitle, 'もどる') },
     ], 'titlemode');
   };
-  const showSelect = () => {
+  const bestOf = (id) => {
+    const a = loadBest(storage, id), b = game.bestMem.get(id) ?? null;
+    return a === null ? b : b === null ? a : Math.min(a, b);
+  };
+  const showSelect = (mode = game.mode ?? 'battle') => {
     game.onFirstTap();
+    game.mode = mode;
     game.phase = 'select';
     game.progress = loadProgress(storage, game.progress);
     hud.setControlsVisible(false);
-    hud.showSelect(COURSES.map((c, i) => ({
-      title: `${c.data.name}`, sub: `${c.data.sub}・ヌシ：${c.label}`,
-      locked: !isUnlocked(game.progress, ids, i), cleared: game.progress.cleared.includes(c.id),
-      onClick: () => enterCourse(c),
-    })));
+    const ta = mode === 'ta';
+    hud.showSelect(COURSES.map((c, i) => {
+      const best = bestOf(c.id);
+      return {
+        title: `${c.data.name}`,
+        sub: ta ? `${c.data.sub}・ベスト ${best === null ? 'なし' : formatTime(best)}` : `${c.data.sub}・ヌシ：${c.label}`,
+        // タイムアタックはどの峠でも走れる
+        locked: ta ? false : !isUnlocked(game.progress, ids, i), cleared: !ta && game.progress.cleared.includes(c.id),
+        onClick: () => enterCourse(c),
+      };
+    }), ta ? 'タイムアタック' : '峠をえらぶ');
+  };
+  const showTaIntro = () => {
+    game.phase = 'intro';
+    const d = game.def, best = bestOf(d.id);
+    hud.show(`<div class="sub">タイムアタック</div><div class="big">${d.data.name}・${d.data.sub}</div>
+      <div class="sub">自己ベスト ${best === null ? 'まだなし' : formatTime(best)}</div>`, [
+      { label: 'スタート', onClick: setupRun },
+      { label: '峠選びへ', onClick: () => showSelect('ta') },
+    ]);
+  };
+  const showTaResult = () => {
+    const d = game.def, time = game.taTime;
+    const prev = bestOf(d.id);
+    const isBest = prev === null || time < prev;
+    if (isBest) { saveBest(storage, d.id, time); game.bestMem.set(d.id, time); }
+    const text = shareText(d.data, time, isBest);
+    hud.setControlsVisible(false);
+    hud.show(`<div class="sub">${d.data.name}・${d.data.sub}</div>
+      <div class="logo" style="font-size:48px" data-text="${formatTime(time)}">${formatTime(time)}</div>
+      <div class="sub">${isBest ? '自己ベスト更新！' : `自己ベスト ${formatTime(prev)}`}</div>`, [
+      { label: 'Xでシェア', href: xShareUrl(text) },
+      { label: 'シェアの文をコピー', onClick: (el) => {
+        const done = () => { el.textContent = 'コピーしました'; };
+        navigator.clipboard?.writeText(text).then(done, () => { el.textContent = 'コピーできませんでした'; });
+      } },
+      { label: 'もう一度', onClick: setupRun },
+      { label: '峠選びへ', onClick: () => showSelect('ta') },
+    ]);
   };
   const showIntro = () => {
     game.phase = 'intro';
@@ -252,7 +306,7 @@ async function start() {
         } else go();
       } },
       { label: 'あそびかた', onClick: () => hud.showHowto(HOWTO_PAGES, showIntro, 'もどる') },
-      { label: '峠選びへ', onClick: showSelect },
+      { label: '峠選びへ', onClick: () => showSelect('battle') },
     ]);
   };
   const resultText = (r) => (r === 'player' ? 'コビトカバの勝ち！' : r === 'rival' ? `${game.def.label}の勝ち…` : '引き分け');
@@ -274,7 +328,7 @@ async function start() {
     const buttons = [];
     if (win && next) buttons.push({ label: `次の峠へ（${next.data.name}）`, onClick: () => enterCourse(next) });
     buttons.push({ label: 'もう一度', onClick: () => { game.battle = startRun(createBattle()); setupRun(); } });
-    buttons.push({ label: '峠選びへ', onClick: showSelect });
+    buttons.push({ label: '峠選びへ', onClick: () => showSelect('battle') });
     const allClear = win && !next;
     hud.setControlsVisible(false);
     hud.show(`<div class="sub">${d.data.name}・${d.data.sub}</div>
@@ -297,6 +351,7 @@ async function start() {
     if (course) {
       placeRunner(player, game.st, course);
       placeRunner(game.rival, game.rv, course);
+      game.rival.root.visible = game.mode !== 'ta';
       const t = now / 1000;
       const k = course.curvatureAt(game.st.s);
       animateGait(player, { ...game.st, steer: game.input?.steer ?? Math.sign(k), speed: game.phase === 'running' || game.phase === 'count' ? game.st.speed : 0 }, t);
@@ -309,11 +364,12 @@ async function start() {
       game.backdrop.position.x = camera.position.x;
       game.backdrop.position.z = camera.position.z;
       const pp = course.toWorld(game.st.s, game.st.lat), rp = course.toWorld(game.rv.s, game.rv.lat);
-      hud.updateMinimap([{ x: rp.x, z: rp.z, color: game.rivalColor }, { x: pp.x, z: pp.z, color: '#fff1d6', r: 9 }]);
+      hud.updateMinimap(game.mode === 'ta' ? [{ x: pp.x, z: pp.z, color: '#fff1d6', r: 9 }]
+        : [{ x: rp.x, z: rp.z, color: game.rivalColor }, { x: pp.x, z: pp.z, color: '#fff1d6', r: 9 }]);
       hud.setSpeed(game.st.speed * 3.6);
       // BGM の盛り上がり: スタート前は控えめ、ゴールに近づくほど楽器が増える。延長戦は最初から全開
-      const prog = Math.max(game.st.s, game.rv.s) / course.length;
-      const lv = game.phase === 'running' ? (game.battle.set > 1 ? 1 : 0.45 + 0.55 * prog)
+      const prog = (game.mode === 'ta' ? game.st.s : Math.max(game.st.s, game.rv.s)) / course.length;
+      const lv = game.phase === 'running' ? (game.mode !== 'ta' && game.battle.set > 1 ? 1 : 0.45 + 0.55 * prog)
         : game.phase === 'count' ? 0.4 : game.phase === 'result' ? 0.25 : 0.3;
       audio.setIntensity(lv);
       hud.setStick(game.phase === 'running' || game.phase === 'count' ? controls.stick() : null, controls.radius());
@@ -329,13 +385,13 @@ async function start() {
     }
     // カメラのすぐ前にヌシがいるとき（真後ろに迫られたとき）は、本画面ではヌシを隠す（ミラーには映す）
     const rivalCloseBehind = course && game.st.s - game.rv.s > -1 && game.st.s - game.rv.s < 6.5;
-    if (game.rival) game.rival.root.visible = !rivalCloseBehind;
+    if (game.rival) game.rival.root.visible = game.mode !== 'ta' && !rivalCloseBehind;
     renderer.render(scene, camera);
-    if (game.rival) game.rival.root.visible = true;
+    if (game.rival) game.rival.root.visible = game.mode !== 'ta';
     // 後ろから迫られているときだけ、バックミラーを出す（目の光が迫ってくるのが見える）
     if (course) {
       const behind = game.st.s - game.rv.s;
-      if ((game.phase === 'running' || game.phase === 'count') && behind > 0 && behind < 70) renderMirror();
+      if (game.mode !== 'ta' && (game.phase === 'running' || game.phase === 'count') && behind > 0 && behind < 70) renderMirror();
     }
     requestAnimationFrame(frame);
   }
@@ -373,7 +429,7 @@ async function start() {
       game.countdown -= dt;
       if (Math.ceil(game.countdown) !== before) audio.sfx(game.countdown > 0 ? 'count' : 'go');
       hud.setCount(game.countdown > 0 ? String(Math.ceil(game.countdown)) : 'GO!');
-      hud.setTop(runLabel());
+      hud.setTop(game.mode === 'ta' ? 'タイムアタック' : runLabel());
       if (game.countdown <= -0.5) { game.phase = 'running'; hud.setCount(''); }
       if (game.countdown > 0) return;
     }
@@ -389,6 +445,21 @@ async function start() {
     const ch = chimeTick(game.st.speed * 3.6, game.chime, t);
     game.chime = ch.next;
     if (ch.ring) audio.sfx('kinkon');
+    if (game.mode === 'ta') {
+      // タイムアタック: ひとりで走って、ゴールまでの時間をはかる
+      if (game.st.mode !== prevMode && (game.st.mode === 'drift' || game.st.mode === 'mizo')) { game.onTrick(game.st.mode); hud.trick(game.st.mode); }
+      if (game.st.mode === 'bump' && prevMode !== 'bump') game.onBump();
+      prevMode = game.st.mode;
+      game.taTime += dt;
+      const best = bestOf(game.def.id);
+      hud.setTop(`タイムアタック ${formatTime(game.taTime)}${best === null ? '' : ` ・ ベスト ${formatTime(best)}`}`);
+      if (game.st.finished) {
+        game.phase = 'result';
+        audio.sfx(best === null || game.taTime < best ? 'win' : 'go');
+        showTaResult();
+      }
+      return;
+    }
     game.rv = stepRunner(game.rv, rivalInput(game.rv, course, game.def.skill, game.def.abilities), course, dt);
     [game.st, game.rv] = resolveContact(game.st, game.rv, course.width / 2);
     if (game.st.mode !== prevMode && (game.st.mode === 'drift' || game.st.mode === 'mizo')) { game.onTrick(game.st.mode); hud.trick(game.st.mode); }

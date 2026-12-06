@@ -34,3 +34,15 @@ export function loadFlag(storage, name) {
 export function saveFlag(storage, name) {
   try { storage?.setItem(`${KEY}:${name}`, '1'); } catch { /* 保存できなくても続ける */ }
 }
+
+// タイムアタックの自己ベスト（秒）
+export function loadBest(storage, id) {
+  try { const v = Number(storage?.getItem(`${KEY}:best:${id}`)); return Number.isFinite(v) && v > 0 ? v : null; } catch { return null; }
+}
+/** 速ければ保存して true */
+export function saveBest(storage, id, sec) {
+  const prev = loadBest(storage, id);
+  if (prev !== null && prev <= sec) return false;
+  try { storage?.setItem(`${KEY}:best:${id}`, String(sec)); } catch { /* 保存できなくても続ける */ }
+  return true;
+}
