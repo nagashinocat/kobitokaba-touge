@@ -3,6 +3,7 @@ import { createScene } from './view/scene.js';
 import { buildRoadMesh } from './view/road.js';
 import { buildBackdrop } from './view/backdrop.js';
 import { planLandmarks } from './view/landmarks.js';
+import { buildSpectators } from './view/spectators.js';
 import { buildCourse } from './course/course.js';
 import { latLonToLocal } from './course/geo.js';
 import { createRunner, stepRunner } from './sim/runner.js';
@@ -72,7 +73,10 @@ function buildWorld(def) {
   const backdrop = buildBackdrop(course, def.theme);
   group.add(backdrop);
   group.add(lm.build());
-  return { course, group, backdrop };
+  // コーナーの外の観客（絵）
+  const fans = buildSpectators(course, { heightAt: course.terrain?.userData.heightAt });
+  group.add(fans);
+  return { course, group, backdrop, tick: fans.userData.tick };
 }
 
 
@@ -179,7 +183,7 @@ async function start() {
     const { course, group, backdrop } = built;
     if (!group.parent) scene.add(group);
     scene.add(player.root);
-    game.def = def; game.world = group; game.backdrop = backdrop;
+    game.def = def; game.world = group; game.backdrop = backdrop; game.worldTick = built.tick;
     game.rivalColor = '#' + new THREE.Color(MODEL_INFO[def.rival].eyeColor).getHexString();
     game.rival = rivals.get(def.rival);
     scene.add(game.rival.root);
@@ -300,6 +304,7 @@ async function start() {
       updateEyes(player);
       updateEyes(game.rival);
       followCamera(game.st, course, dt);
+      game.worldTick?.(now / 1000);
       // 遠景はカメラについて回る
       game.backdrop.position.x = camera.position.x;
       game.backdrop.position.z = camera.position.z;
@@ -315,6 +320,7 @@ async function start() {
     } else if (game.title) {
       audio.setIntensity(0.3);
       game.title.scene.update(now / 1000);
+      game.title.built.tick?.(now / 1000);
       game.title.built.backdrop.position.x = camera.position.x;
       game.title.built.backdrop.position.z = camera.position.z;
     } else {
