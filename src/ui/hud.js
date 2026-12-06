@@ -26,6 +26,12 @@ const css = `
 #ui .big{font-size:30px;font-weight:900}
 #ui button{pointer-events:auto;font:inherit;font-size:20px;font-weight:800;padding:14px 34px;border-radius:999px;border:0;
   background:#ffd36b;color:#1a1206;box-shadow:0 4px 0 #b77a1a}
+#ui .select{gap:10px;justify-content:flex-start;padding-top:max(40px,env(safe-area-inset-top));overflow-y:auto}
+#ui .select .item{pointer-events:auto;width:min(86vw,360px);text-align:left;padding:12px 16px;border-radius:14px;border:0;
+  background:rgba(255,255,255,.08);color:#fff;box-shadow:none;font-size:18px;font-weight:800}
+#ui .select .item small{display:block;font-size:13px;font-weight:500;opacity:.75;margin-top:2px}
+#ui .select .item.locked{opacity:.35}
+#ui .select .item.cleared{border:1px solid rgba(255,211,107,.6)}
 #ui .count{position:absolute;top:38%;left:0;right:0;text-align:center;font-size:72px;font-weight:900;font-style:italic;color:#ffd36b}
 `;
 
@@ -136,6 +142,22 @@ export function createHud(root) {
       root.appendChild(overlay);
     },
     hide() { overlay?.remove(); overlay = null; },
+    /** 峠選び。items: [{title, sub, locked, cleared, onClick}] */
+    showSelect(items) {
+      overlay?.remove();
+      overlay = document.createElement('div');
+      overlay.className = 'center select';
+      overlay.innerHTML = '<div class="title" style="font-size:30px">峠をえらぶ</div>';
+      items.forEach((it, i) => {
+        const el = document.createElement('button');
+        el.className = `item${it.locked ? ' locked' : ''}${it.cleared ? ' cleared' : ''}`;
+        el.disabled = !!it.locked;
+        el.innerHTML = `${it.locked ? '🔒 ' : it.cleared ? '★ ' : ''}${i + 1}. ${it.title}<small>${it.locked ? '前の峠のヌシを倒すと解放' : it.sub}</small>`;
+        el.addEventListener('click', (e) => { e.stopPropagation(); if (!it.locked) it.onClick(); });
+        overlay.appendChild(el);
+      });
+      root.appendChild(overlay);
+    },
     setControlsVisible(v) {
       for (const s of ['.brace', '.arrow.l', '.arrow.r', 'canvas.speedo', 'canvas.minimap']) $(s).style.display = v ? '' : 'none';
     },

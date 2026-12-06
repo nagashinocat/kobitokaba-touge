@@ -67,19 +67,19 @@ export function planLandmarks(course, ids = []) {
         for (let s = b.s0; s <= b.s1; s += len / 4) {
           const p = course.pointAt(s), t = course.tangentAt(s);
           const pier = new THREE.Mesh(new THREE.BoxGeometry(course.width + 1.6, 16, 3.2), mat);
-          pier.position.set(p.x, p.y - 8.2, p.z);
+          pier.position.set(p.x, p.y - 8.9, p.z);
           pier.rotation.y = Math.atan2(t.x, t.z);
           g.add(pier);
         }
-        for (let s = b.s0; s < b.s1; s += 4) {
-          const p = course.pointAt(s + 2), t = course.tangentAt(s + 2);
-          const deck = new THREE.Mesh(new THREE.BoxGeometry(course.width + 1.6, 2.2, 4.05), mat);
-          deck.position.set(p.x, p.y - 1.25, p.z);
+        for (let s = b.s0; s < b.s1; s += 2) {
+          const p = course.pointAt(s + 1), t = course.tangentAt(s + 1);
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(course.width + 1.6, 2.2, 2.05), mat);
+          deck.position.set(p.x, p.y - 1.7, p.z);
           deck.rotation.y = Math.atan2(t.x, t.z);
           g.add(deck);
           for (const side of [1, -1]) {
-            const q = course.toWorld(s + 2, side * (half + 0.65));
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.9, 4.05), mat);
+            const q = course.toWorld(s + 1, side * (half + 0.65));
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.9, 2.05), mat);
             wall.position.set(q.x, q.y + 0.45, q.z);
             wall.rotation.y = Math.atan2(t.x, t.z);
             g.add(wall);

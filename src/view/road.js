@@ -258,7 +258,8 @@ function buildForest(course, foliage = 'cedar', dips = []) {
     }
   }
   const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 3, 5);
-  const leafGeo = new THREE.ConeGeometry(1.5, 8, 6);
+  // 紅葉は広葉樹（丸い葉の塊）、ふだんは杉（円錐）
+  const leafGeo = foliage === 'autumn' ? new THREE.IcosahedronGeometry(3.2, 0) : new THREE.ConeGeometry(1.5, 8, 6);
   const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x3b2a1e }), spots.length);
   const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ color: 0x1d3a24 }), spots.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), c = new THREE.Color();
