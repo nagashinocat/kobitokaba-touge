@@ -82,12 +82,12 @@ function seeded(seed) {
   return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-export function buildRoadMesh(course) {
+export function buildRoadMesh(course, { foliage = 'cedar', dips = [] } = {}) {
   const group = new THREE.Group();
   const half = course.width / 2, gw = course.gutterWidth;
 
   // 地面: コース全体を覆う斜面（道の高さから滑らかにつなぐ）
-  group.add(buildTerrain(course));
+  group.add(buildTerrain(course, dips));
 
   // 舗装（側溝の内側まで）
   const asphalt = new THREE.MeshLambertMaterial({ map: asphaltTexture() });
@@ -125,7 +125,7 @@ export function buildRoadMesh(course) {
   group.add(posts);
 
   // 杉林（道のすぐ外から奥まで、すきまなく）
-  group.add(buildForest(course));
+  group.add(buildForest(course, foliage, dips));
 
   // ヘアピンの赤い滑り止め舗装と白いゼブラ、矢印板
   for (const r of hairpinRanges(course)) {
@@ -192,7 +192,7 @@ function makeRockSign(course, s, lat) {
 }
 
 // 地形: 格子の各点の高さを、近くの道の高さから距離の重みで決める
-function buildTerrain(course) {
+function buildTerrain(course, dips = []) {
   const pts = [];
   for (let s = 0; s <= course.length; s += 4) pts.push(course.pointAt(s));
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -215,7 +215,9 @@ function buildTerrain(course) {
     // 道から離れるほど、谷側は下がり山側は上がる…の代わりに、ゆるく凸凹させる
     const bump = d > 8 ? Math.sin(x * 0.05) * Math.cos(z * 0.04) * Math.min(1, (d - 8) / 40) * 4 : 0;
     const k = (j * nx + i) * 3;
-    pos[k] = x; pos[k + 1] = hsum / wsum - (d < 6 ? 0.35 : 0.2 + d * 0.01) + bump; pos[k + 2] = z;
+    let dip = 0;
+    for (const q of dips) { const dd = Math.hypot(q.x - x, q.z - z); if (dd < q.radius) dip = Math.max(dip, q.depth * (1 - (dd / q.radius) ** 2)); }
+    pos[k] = x; pos[k + 1] = hsum / wsum - (d < 6 ? 0.35 : 0.2 + d * 0.01) + bump - dip; pos[k + 2] = z;
     const g = 0.75 + rnd() * 0.5;
     col[k] = 0.10 * g; col[k + 1] = 0.16 * g; col[k + 2] = 0.09 * g;
   }
@@ -239,7 +241,7 @@ function buildTerrain(course) {
   return mesh;
 }
 
-function buildForest(course) {
+function buildForest(course, foliage = 'cedar', dips = []) {
   const half = course.width / 2;
   const rnd = seeded(7);
   const spots = [];
@@ -250,6 +252,7 @@ function buildForest(course) {
         const p = course.toWorld(s + rnd() * 2, lat);
         const proj = course.project(p.x, p.z, s, course.length);
         if (Math.abs(proj.lat) < half + 2.5) continue; // 別の区間の道の上には生やさない
+        if (dips.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.radius * 0.9 && q.radius > 40)) continue; // 湖の上には生やさない
         spots.push(p);
       }
     }
@@ -268,7 +271,15 @@ function buildForest(course) {
     trunks.setMatrixAt(i, m);
     m.compose(new THREE.Vector3(p.x, y + (3 + 3.6) * h, p.z), q, sc);
     leaves.setMatrixAt(i, m);
-    leaves.setColorAt(i, c.setHSL(0.36 + rnd() * 0.05, 0.4, 0.13 + rnd() * 0.06));
+    if (foliage === 'autumn') {
+      // 紅葉: 赤・橙・黄・ところどころ緑
+      const u = rnd();
+      if (u < 0.15) c.setHSL(0.33, 0.4, 0.15);
+      else c.setHSL(0.0 + rnd() * 0.13, 0.75, 0.28 + rnd() * 0.12);
+      leaves.setColorAt(i, c);
+    } else {
+      leaves.setColorAt(i, c.setHSL(0.36 + rnd() * 0.05, 0.4, 0.13 + rnd() * 0.06));
+    }
   });
   const g = new THREE.Group();
   g.add(trunks, leaves);
