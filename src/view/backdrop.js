@@ -98,7 +98,9 @@ function paintTheme(w, h, theme) {
 }
 
 export function buildBackdrop(course, theme = 'hakone') {
-  const tex = new THREE.CanvasTexture(paintTheme(4096, 1024, theme));
+  const tex = new THREE.CanvasTexture(paintTheme(2048, 512, theme));
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   let minY = Infinity, cx = 0, cz = 0, n = 0;
@@ -106,11 +108,14 @@ export function buildBackdrop(course, theme = 'hakone') {
     const p = course.pointAt(s);
     minY = Math.min(minY, p.y); cx += p.x; cz += p.z; n++;
   }
-  const radius = 700, height = 520;
+  // カメラについて回る（どこにいても遠景が見える）。半径はカメラの描画距離より内側
+  const radius = 450, height = 420;
   const geo = new THREE.CylinderGeometry(radius, radius, height, 64, 1, true);
   const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(cx / n, minY - 60 + height / 2, cz / n);
+  mesh.userData.follow = true;
+  mesh.userData.baseY = minY - 60 + height / 2;
   mesh.renderOrder = -1;
   mesh.userData.theme = theme;
   return mesh;

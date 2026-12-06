@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { terrainHeights } from './terrain.js';
 
 const STEP = 2; // 道のメッシュを刻む間隔 m
 
@@ -191,33 +192,15 @@ function makeRockSign(course, s, lat) {
   return g;
 }
 
-// 地形: 格子の各点の高さを、近くの道の高さから距離の重みで決める
+// 地形: 高さは terrain.js で計算し、ここでは面と色を作る
 function buildTerrain(course, dips = []) {
-  const pts = [];
-  for (let s = 0; s <= course.length; s += 4) pts.push(course.pointAt(s));
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
-  const pad = 120, cell = 5;
-  minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
-  const nx = Math.ceil((maxX - minX) / cell) + 1, nz = Math.ceil((maxZ - minZ) / cell) + 1;
+  const T = terrainHeights(course, dips);
+  const { nx, nz, cell, minX, minZ, h } = T;
   const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3);
   const rnd = seeded(3);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = minX + i * cell, z = minZ + j * cell;
-    let wsum = 0, hsum = 0, dmin = Infinity;
-    for (const p of pts) {
-      const d2 = (p.x - x) ** 2 + (p.z - z) ** 2;
-      if (d2 < dmin) dmin = d2;
-      const w = 1 / (d2 + 25) ** 1.5;
-      wsum += w; hsum += w * p.y;
-    }
-    const d = Math.sqrt(dmin);
-    // 道から離れるほど、谷側は下がり山側は上がる…の代わりに、ゆるく凸凹させる
-    const bump = d > 8 ? Math.sin(x * 0.05) * Math.cos(z * 0.04) * Math.min(1, (d - 8) / 40) * 4 : 0;
     const k = (j * nx + i) * 3;
-    let dip = 0;
-    for (const q of dips) { const dd = Math.hypot(q.x - x, q.z - z); if (dd < q.radius) dip = Math.max(dip, q.depth * (1 - (dd / q.radius) ** 2)); }
-    pos[k] = x; pos[k + 1] = hsum / wsum - (d < 6 ? 0.35 : 0.2 + d * 0.01) + bump - dip; pos[k + 2] = z;
+    pos[k] = minX + i * cell; pos[k + 1] = h[j * nx + i]; pos[k + 2] = minZ + j * cell;
     const g = 0.75 + rnd() * 0.5;
     col[k] = 0.10 * g; col[k + 1] = 0.16 * g; col[k + 2] = 0.09 * g;
   }
@@ -232,11 +215,7 @@ function buildTerrain(course, dips = []) {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  mesh.userData.heightAt = (x, z) => {
-    const i = Math.max(0, Math.min(nx - 1, Math.round((x - minX) / cell)));
-    const j = Math.max(0, Math.min(nz - 1, Math.round((z - minZ) / cell)));
-    return pos[(j * nx + i) * 3 + 1];
-  };
+  mesh.userData.heightAt = T.heightAt;
   course.terrain = mesh;
   return mesh;
 }
@@ -324,10 +303,11 @@ function redPaintMaterial() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   redMat = new THREE.MeshLambertMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -1 });
+  redMat.userData.shared = true;
   return redMat;
 }
 
-let chevronTex = null;
+let chevronTex = null, chevronMat = null;
 function chevrons(course, r) {
   if (!chevronTex) {
     const c = document.createElement('canvas');
@@ -338,12 +318,14 @@ function chevrons(course, r) {
     g.beginPath(); g.moveTo(14, 16); g.lineTo(46, 48); g.lineTo(14, 80); g.lineTo(26, 80); g.lineTo(58, 48); g.lineTo(26, 16); g.fill();
     chevronTex = new THREE.CanvasTexture(c);
     chevronTex.colorSpace = THREE.SRGBColorSpace;
+    chevronMat = new THREE.MeshLambertMaterial({ map: chevronTex, side: THREE.DoubleSide });
+    chevronMat.userData.shared = true;
   }
   const g = new THREE.Group();
   const half = course.width / 2;
   const outside = -Math.sign(r.k);
   for (let s = r.s0 + 8; s < r.s1 - 6; s += 7) {
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshLambertMaterial({ map: chevronTex, side: THREE.DoubleSide }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), chevronMat);
     const p = course.toWorld(s, outside * (half + 0.7));
     const t = course.tangentAt(s);
     sign.position.set(p.x, p.y + 1.15, p.z);

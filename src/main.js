@@ -16,6 +16,7 @@ import { createAudio } from './audio/eurobeat.js';
 import { resumeAction } from './flow.js';
 import { resolveContact } from './sim/contact.js';
 import { COURSES } from './courses.js';
+import { disposeGroup } from './view/dispose.js';
 import { loadProgress, saveCleared, isUnlocked } from './progress.js';
 
 const params = new URLSearchParams(location.search);
@@ -65,19 +66,12 @@ function buildWorld(def) {
   const lm = planLandmarks(course, def.landmarks);
   const group = new THREE.Group();
   group.add(buildRoadMesh(course, { foliage: def.landmarks.includes('autumn') ? 'autumn' : 'cedar', dips: lm.dips }));
-  group.add(buildBackdrop(course, def.theme));
+  const backdrop = buildBackdrop(course, def.theme);
+  group.add(backdrop);
   group.add(lm.build());
-  return { course, group };
+  return { course, group, backdrop };
 }
 
-function disposeGroup(g) {
-  g.traverse((o) => {
-    o.geometry?.dispose();
-    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-    for (const m of mats) { m.map?.dispose(); m.dispose(); }
-  });
-  g.removeFromParent();
-}
 
 async function start() {
   const hud = createHud(document.getElementById('ui'));
@@ -131,20 +125,35 @@ async function start() {
   });
 
   async function enterCourse(def) {
+    // 同じ峠ならそのまま（作り直さない）
+    if (def === game.def && game.course) { showIntro(); return; }
     hud.setControlsVisible(false);
     hud.show('<div class="sub">峠へ向かっています…</div>');
-    if (game.world) disposeGroup(game.world);
+    game.course = null; // 準備ができるまで描かない
+    if (game.world) { disposeGroup(game.world); game.world = null; game.def = null; }
     if (game.rival) game.rival.root.removeFromParent();
     await new Promise((r) => setTimeout(r, 30)); // 文字を先に出す
-    const { course, group } = buildWorld(def);
-    game.course = null; // 準備ができるまで描かない
-    scene.add(group);
-    game.def = def; game.world = group;
-    if (!rivals.has(def.rival)) {
-      const v = await loadAnimal(def.rival);
-      attachEyes(v, MODEL_INFO[def.rival].eyeColor);
-      rivals.set(def.rival, v);
+    let built;
+    try {
+      built = buildWorld(def);
+      if (!rivals.has(def.rival)) {
+        const v = await loadAnimal(def.rival);
+        attachEyes(v, MODEL_INFO[def.rival].eyeColor);
+        rivals.set(def.rival, v);
+      }
+    } catch (e) {
+      console.error(e);
+      if (built) disposeGroup(built.group);
+      hud.show('<div class="big">読み込めませんでした</div><div class="sub">電波のよいところで、もう一度ためしてください。</div>', [
+        { label: 'もう一度', onClick: () => enterCourse(def) },
+        { label: '峠選びへ', onClick: showSelect },
+      ]);
+      return;
     }
+    const { course, group, backdrop } = built;
+    scene.add(group);
+    game.def = def; game.world = group; game.backdrop = backdrop;
+    game.rivalColor = '#' + new THREE.Color(MODEL_INFO[def.rival].eyeColor).getHexString();
     game.rival = rivals.get(def.rival);
     scene.add(game.rival.root);
     const mapPts = [];
@@ -184,7 +193,7 @@ async function start() {
   const showSelect = () => {
     game.onFirstTap();
     game.phase = 'select';
-    game.progress = loadProgress(storage);
+    game.progress = loadProgress(storage, game.progress);
     hud.setControlsVisible(false);
     hud.showSelect(COURSES.map((c, i) => ({
       title: `${c.data.name}`, sub: `${c.data.sub}・ヌシ：${c.label}`,
@@ -221,7 +230,7 @@ async function start() {
     const win = game.battle.winner === 'player';
     const d = game.def;
     const idx = COURSES.indexOf(d);
-    if (win) game.progress = saveCleared(storage, d.id);
+    if (win) game.progress = saveCleared(storage, d.id, game.progress);
     const next = COURSES[idx + 1];
     const buttons = [];
     if (win && next) buttons.push({ label: `次の峠へ（${next.data.name}）`, onClick: () => enterCourse(next) });
@@ -240,7 +249,6 @@ async function start() {
   let prevMode = 'run';
   const mirrorCam = new THREE.PerspectiveCamera(50, 2.4, 0.1, 200);
   const size = new THREE.Vector2();
-  const rivalColor = () => '#' + new THREE.Color(MODEL_INFO[game.def.rival].eyeColor).getHexString();
 
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1);
@@ -257,13 +265,20 @@ async function start() {
       updateEyes(player);
       updateEyes(game.rival);
       followCamera(game.st, course, dt);
+      // 遠景はカメラについて回る
+      game.backdrop.position.x = camera.position.x;
+      game.backdrop.position.z = camera.position.z;
       const pp = course.toWorld(game.st.s, game.st.lat), rp = course.toWorld(game.rv.s, game.rv.lat);
-      hud.updateMinimap([{ x: rp.x, z: rp.z, color: rivalColor() }, { x: pp.x, z: pp.z, color: '#fff1d6', r: 9 }]);
+      hud.updateMinimap([{ x: rp.x, z: rp.z, color: game.rivalColor }, { x: pp.x, z: pp.z, color: '#fff1d6', r: 9 }]);
       hud.setSpeed(game.st.speed * 3.6);
     } else {
       camera.position.set(0, 3, 10); camera.lookAt(0, 0, 0);
     }
+    // カメラのすぐ前にヌシがいるとき（真後ろに迫られたとき）は、本画面ではヌシを隠す（ミラーには映す）
+    const rivalCloseBehind = course && game.st.s - game.rv.s > -1 && game.st.s - game.rv.s < 6.5;
+    if (game.rival) game.rival.root.visible = !rivalCloseBehind;
     renderer.render(scene, camera);
+    if (game.rival) game.rival.root.visible = true;
     // 後ろから迫られているときだけ、バックミラーを出す（目の光が迫ってくるのが見える）
     if (course) {
       const behind = game.st.s - game.rv.s;
@@ -280,10 +295,12 @@ async function start() {
     const x = 10, y = Math.round(size.y - h - 64);
     const p = course.toWorld(game.st.s, game.st.lat);
     const b = course.toWorld(Math.max(0, game.st.s - 20), game.st.lat * 0.5);
-    // 背の高いヌシ（キリン）でも目が映るように、見る高さを合わせる
-    const eyeH = Math.min(game.rival.height * 0.6, 2.4);
+    // 背の高いヌシ（キリン）でも目が映るように、ヌシの目の高さに向ける（近いほど見上げる）
+    const rp = course.toWorld(game.rv.s, game.rv.lat);
+    const eyeY = game.rival.eyes ? game.rival.eyes.position.y : game.rival.height * 0.8;
     mirrorCam.position.set(p.x, p.y + player.height * 1.1, p.z);
-    mirrorCam.lookAt(b.x, b.y + eyeH, b.z);
+    const near = Math.max(0, 1 - (game.st.s - game.rv.s) / 30);
+    mirrorCam.lookAt(b.x, b.y + 0.6 + (rp.y + eyeY - b.y - 0.6) * near * 0.8, b.z);
     renderer.setScissorTest(true);
     renderer.setScissor(x - 3, y - 3, w + 6, h + 6);
     renderer.setViewport(x - 3, y - 3, w + 6, h + 6);
