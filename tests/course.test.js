@@ -1,15 +1,8 @@
 import { test, expect } from 'vitest';
 import { latLonToLocal } from '../src/course/geo.js';
 import { buildCourse } from '../src/course/course.js';
+import { arc } from './helpers.js';
 
-export function arc(radius, angle, n = 60, left = true) {
-  // starts at origin heading -z, turns left (toward -x) or right
-  const sgn = left ? 1 : -1;
-  return Array.from({ length: n }, (_, i) => {
-    const a = (i / (n - 1)) * angle;
-    return { x: sgn * (-radius + radius * Math.cos(a)), y: 0, z: -radius * Math.sin(a) };
-  });
-}
 
 test('latLonToLocal: 北へ0.001度で z が約 -111m', () => {
   const p = latLonToLocal([{ lat: 35, lon: 139, ele: 0 }, { lat: 35.001, lon: 139, ele: 10 }]);
