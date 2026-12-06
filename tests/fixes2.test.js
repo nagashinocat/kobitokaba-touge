@@ -47,3 +47,25 @@ test('保存できなくても、その場では解放状況を覚えている',
   p = saveCleared(broken, 'akagi', p);
   expect(p.cleared).toEqual(['hakone', 'akagi']);
 });
+
+import { COURSES } from '../src/courses.js';
+// 格子の4つの点から、その場所の地面の高さを求める（描かれる面と同じように補間）
+function groundAt(T, x, z) {
+  const fx = (x - T.minX) / T.cell, fz = (z - T.minZ) / T.cell;
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  const at = (a, b) => T.h[Math.min(T.nz - 1, Math.max(0, b)) * T.nx + Math.min(T.nx - 1, Math.max(0, a))];
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+}
+test.each(COURSES.map((c) => [c.id, c]))('%s: 道が山（地面）に埋もれない', (_, def) => {
+  const c = buildCourse(latLonToLocal(def.data.points));
+  const T = terrainHeights(c, []);
+  let worst = -Infinity, where = null;
+  for (let s = 0; s <= c.length; s += 2) {
+    for (const lat of [-c.width / 2 - 0.6, 0, c.width / 2 + 0.6]) {
+      const p = c.toWorld(s, lat);
+      const over = groundAt(T, p.x, p.z) - p.y;
+      if (over > worst) { worst = over; where = { s, lat }; }
+    }
+  }
+  expect(worst, JSON.stringify(where)).toBeLessThan(-0.05);
+});
