@@ -1,6 +1,6 @@
 // タイムアタック: タイムの表示と、シェアの文
-// 共有するリンク（公開したら、遊べるページのアドレスに変える）
-export const SHARE_URL = 'https://claude.ai/artifact/1ddge6PxSJWt1F2213uouX';
+// 共有するリンク（GitHub Pages で公開しているページ）
+export const SHARE_URL = 'https://nagashinocat.github.io/kobitokaba-touge/';
 
 /** 83.456 → 1'23"45 */
 export function formatTime(sec) {
