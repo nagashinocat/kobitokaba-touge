@@ -57,9 +57,15 @@ const css = `
 #ui .tagline{font-size:15px;font-weight:700;letter-spacing:.3em;color:#bff6ff;text-shadow:0 0 8px rgba(0,240,255,.8);margin-bottom:18px}
 #ui .center.titlemode{background:radial-gradient(ellipse at center,rgba(5,7,13,0) 30%,rgba(5,7,13,.55) 100%);justify-content:flex-end;
   padding-bottom:max(48px,env(safe-area-inset-bottom))}
+/* タイトルの集中線（まん中は空ける） */
+#ui .center.titlemode::before{content:"";position:absolute;inset:-20%;pointer-events:none;
+  background:repeating-conic-gradient(from 0deg at 50% 58%,rgba(255,255,255,.10) 0deg .6deg,transparent .6deg 5deg);
+  -webkit-mask:radial-gradient(ellipse at 50% 58%,transparent 26%,#000 62%);mask:radial-gradient(ellipse at 50% 58%,transparent 26%,#000 62%);
+  animation:burst .12s steps(2) infinite}
+@keyframes burst{50%{transform:rotate(1.5deg)}}
 #ui .center.titlemode .logo{position:absolute;top:22%;left:50%;transform:translate(-50%,-50%) skewX(-10deg);white-space:nowrap}
 #ui .center.titlemode .tagline{position:absolute;top:calc(22% + 52px);left:0;right:0}
-@media (prefers-reduced-motion:reduce){#ui button::before,#ui .logo::before,#ui .logo::after{animation:none}}
+@media (prefers-reduced-motion:reduce){#ui button::before,#ui .logo::before,#ui .logo::after,#ui .center.titlemode::before{animation:none}}
 #ui .select{gap:10px;justify-content:flex-start;padding-top:max(40px,env(safe-area-inset-top));overflow-y:auto}
 #ui .select .item{pointer-events:auto;width:min(86vw,360px);text-align:left;padding:12px 22px;font-size:18px;font-weight:900;letter-spacing:.06em}
 #ui .select .item small{display:block;font-size:13px;font-weight:500;opacity:.75;margin-top:2px}

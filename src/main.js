@@ -151,6 +151,7 @@ async function start() {
     let reuse = null;
     if (game.title) {
       game.title.scene.leave();
+      ctx.resize();
       if (def === COURSES[0]) reuse = game.title.built;
       else disposeGroup(game.title.built.group);
       game.title = null;
