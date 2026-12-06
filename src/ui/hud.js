@@ -6,8 +6,19 @@ const css = `
   border-radius:999px;border:2px solid rgba(255,214,120,.55);background:rgba(255,190,80,.12);display:flex;align-items:center;justify-content:center;
   font-weight:800;font-size:20px;letter-spacing:.1em;color:#ffd890;transition:background .08s}
 #ui .brace.on{background:rgba(255,190,80,.45)}
-#ui .arrow{position:absolute;top:50%;font-size:42px;opacity:.18;transform:translateY(-50%)}
-#ui .arrow.l{left:14px} #ui .arrow.r{right:14px}
+#ui .stick{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.07);display:none;transform:translate(-50%,-50%)}
+#ui .stick .knob{position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;background:rgba(255,241,214,.85);
+  box-shadow:0 0 14px rgba(255,241,214,.6);transform:translate(-50%,-50%)}
+#ui .hint{position:absolute;left:0;right:0;top:56%;text-align:center;font-size:14px;opacity:.55;transition:opacity .4s}
+#ui .howto .card{width:min(88vw,380px);background:rgba(255,255,255,.07);border-radius:18px;padding:16px 18px;text-align:left}
+#ui .howto .card h3{margin:6px 0 4px;font-size:22px}
+#ui .howto .card p{margin:6px 0;font-size:15px;line-height:1.6;opacity:.92}
+#ui .howto svg{display:block;width:100%;height:auto;max-height:30vh}
+#ui .howto .dots{display:flex;gap:6px;justify-content:center}
+#ui .howto .dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.3)}
+#ui .howto .dots i.on{background:#ffd36b}
+#ui .howto .row{display:flex;gap:10px}
+#ui .howto button.ghost{background:transparent;color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.4)}
 #ui .top{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;right:166px;text-align:left}
 #ui .gap{font-size:13px;opacity:.9;line-height:1.4}
 #ui canvas.minimap{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px;width:150px;height:100px;
@@ -40,7 +51,8 @@ export function createHud(root) {
   style.textContent = css;
   document.head.appendChild(style);
   root.innerHTML = `
-    <div class="arrow l">◀</div><div class="arrow r">▶</div>
+    <div class="stick"><div class="knob"></div></div>
+    <div class="hint">どこでも触ってスティック</div>
     <div class="brace">踏ん張り</div>
     <div class="top"><div class="gap"></div></div>
     <canvas class="minimap" width="300" height="200"></canvas>
@@ -116,6 +128,45 @@ export function createHud(root) {
       spx.font = '600 15px system-ui'; spx.fillStyle = 'rgba(255,255,255,.7)';
       spx.fillText('km/h', c, c + R * 0.74);
     },
+    /** stick: {ox,oy,x,y}|null、r: 半径(px) */
+    setStick(stick, r) {
+      const el = $('.stick');
+      if (!stick) { el.style.display = 'none'; return; }
+      $('.hint').style.opacity = '0';
+      const k = Math.min(1, Math.hypot(stick.x - stick.ox, stick.y - stick.oy) / r);
+      const a = Math.atan2(stick.y - stick.oy, stick.x - stick.ox);
+      el.style.display = 'block';
+      el.style.left = `${stick.ox}px`; el.style.top = `${stick.oy}px`;
+      el.style.width = el.style.height = `${r * 2}px`;
+      el.firstElementChild.style.transform = `translate(calc(-50% + ${Math.cos(a) * k * r}px), calc(-50% + ${Math.sin(a) * k * r}px))`;
+    },
+    /** あそびかた。pages: [{title, text, svg}]、終わったら onDone */
+    showHowto(pages, onDone, doneLabel = 'はじめる') {
+      let i = 0;
+      const render = () => {
+        overlay?.remove();
+        overlay = document.createElement('div');
+        overlay.className = 'center howto';
+        const p = pages[i];
+        overlay.innerHTML = `<div class="sub">あそびかた ${i + 1}/${pages.length}</div>
+          <div class="card">${p.svg}<h3>${p.title}</h3><p>${p.text}</p></div>
+          <div class="dots">${pages.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
+          <div class="row"></div>`;
+        const row = overlay.querySelector('.row');
+        const btn = (label, cls, f) => {
+          const b = document.createElement('button');
+          b.textContent = label; if (cls) b.className = cls;
+          b.addEventListener('click', (e) => { e.stopPropagation(); f(); });
+          row.appendChild(b);
+        };
+        if (i > 0) btn('もどる', 'ghost', () => { i--; render(); });
+        else btn('とばす', 'ghost', () => { overlay.remove(); overlay = null; onDone(); });
+        if (i < pages.length - 1) btn('つぎへ', '', () => { i++; render(); });
+        else btn(doneLabel, '', () => { overlay.remove(); overlay = null; onDone(); });
+        root.appendChild(overlay);
+      };
+      render();
+    },
     setBrace(on) { $('.brace').classList.toggle('on', on); },
     setTop(text) { $('.gap').textContent = text; },
     setCount(text) { $('.count').textContent = text; },
@@ -159,7 +210,7 @@ export function createHud(root) {
       root.appendChild(overlay);
     },
     setControlsVisible(v) {
-      for (const s of ['.brace', '.arrow.l', '.arrow.r', 'canvas.speedo', 'canvas.minimap']) $(s).style.display = v ? '' : 'none';
+      for (const s of ['.brace', '.hint', 'canvas.speedo', 'canvas.minimap']) $(s).style.display = v ? '' : 'none';
     },
   };
 }

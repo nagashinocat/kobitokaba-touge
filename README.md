@@ -34,3 +34,12 @@ VITE_MODEL_EXT=json npx vite build --base=./ && node tools/pack-models.mjs
 ```
 
 モデルを base64 の .json にして配る（claude.ai のアーティファクトはこの形で公開している）。
+
+## 音源
+
+楽器の音は FluidR3_GM サウンドフォント（midi-js-soundfonts 経由、MIT License）。`public/assets/sounds/LICENSE.txt` を参照。ドラムは Web Audio で合成。
+
+## 走り方の参考
+
+- カバ: Hutchinson & Pringle (2024) PeerJ 12:e17675 — どの速さでもトロット、最高速で1歩の約15%宙に浮く
+- キリン: Basu ほか (2019) PeerJ 7:e6312 — 回転型ギャロップ、首を体の揺れと別に振る

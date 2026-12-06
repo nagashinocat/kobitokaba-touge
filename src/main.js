@@ -17,7 +17,8 @@ import { resumeAction } from './flow.js';
 import { resolveContact } from './sim/contact.js';
 import { COURSES } from './courses.js';
 import { disposeGroup } from './view/dispose.js';
-import { loadProgress, saveCleared, isUnlocked } from './progress.js';
+import { loadProgress, saveCleared, isUnlocked, loadFlag, saveFlag } from './progress.js';
+import { HOWTO_PAGES } from './ui/howto.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
@@ -188,6 +189,7 @@ async function start() {
     hud.setControlsVisible(false);
     hud.show(`<div class="title">頭文字動物</div><div class="sub">コビトカバ、峠を攻める。</div>`, [
       { label: 'はじめる', onClick: showSelect },
+      { label: 'あそびかた', onClick: () => hud.showHowto(HOWTO_PAGES, showTitle, 'もどる') },
     ]);
   };
   const showSelect = () => {
@@ -204,15 +206,22 @@ async function start() {
   const showIntro = () => {
     game.phase = 'intro';
     const d = game.def;
+    const go = () => {
+      // ?run=2 は確認用（2本目から始める）
+      game.battle = params.get('run') === '2' ? startRun({ ...startRun(createBattle()), results: ['draw'] }) : startRun(createBattle());
+      setupRun();
+    };
     hud.show(`<div class="sub">${d.data.name}・${d.data.sub}</div><div class="big">ヌシ：${d.label}</div>
-      <div class="sub">${d.intro}</div>
-      <div class="sub" style="font-size:13px;opacity:.7">左右をおして曲がる／曲がりながら「踏ん張り」でドリフト<br>
-      カーブの内側の溝で「踏ん張り」を一瞬 → 溝落とし<br>まっすぐ「踏ん張り」→ ブレーキ</div>`, [
+      <div class="sub">${d.intro}</div>`, [
       { label: `1本目へ（${d.label}先行）`, onClick: () => {
-        // ?run=2 は確認用（2本目から始める）
-        game.battle = params.get('run') === '2' ? startRun({ ...startRun(createBattle()), results: ['draw'] }) : startRun(createBattle());
-        setupRun();
+        // はじめての勝負の前に、あそびかたを見せる
+        if (!loadFlag(storage, 'howto') && !game.seenHowto && !params.get('auto')) {
+          game.seenHowto = true;
+          saveFlag(storage, 'howto');
+          hud.showHowto(HOWTO_PAGES, go);
+        } else go();
       } },
+      { label: 'あそびかた', onClick: () => hud.showHowto(HOWTO_PAGES, showIntro, 'もどる') },
       { label: '峠選びへ', onClick: showSelect },
     ]);
   };
@@ -271,6 +280,7 @@ async function start() {
       const pp = course.toWorld(game.st.s, game.st.lat), rp = course.toWorld(game.rv.s, game.rv.lat);
       hud.updateMinimap([{ x: rp.x, z: rp.z, color: game.rivalColor }, { x: pp.x, z: pp.z, color: '#fff1d6', r: 9 }]);
       hud.setSpeed(game.st.speed * 3.6);
+      hud.setStick(game.phase === 'running' || game.phase === 'count' ? controls.stick() : null, controls.radius());
     } else {
       camera.position.set(0, 3, 10); camera.lookAt(0, 0, 0);
     }

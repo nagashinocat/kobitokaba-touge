@@ -110,3 +110,18 @@ test('ゴールで s は length を超えない', () => {
   const st = run({ ...createRunner('kobitokaba', 495, 0), speed: 22 }, N, straight, 2);
   expect(st.s).toBeLessThanOrEqual(straight.length);
 });
+
+test('アナログのスティック: 少しだけ倒して踏ん張る＝ブレーキ（ドリフトしない）', () => {
+  const st0 = { ...createRunner('kobitokaba', 0, 0), speed: 20 };
+  const st = run(st0, { steer: 0.2, brace: true, tap: false }, straight, 0.5);
+  expect(st.mode).toBe('run');
+  expect(st.speed).toBeLessThan(17);
+});
+
+test('アナログのスティック: 半分倒すと、いっぱいに倒すより曲がりがゆるい', () => {
+  const st0 = { ...createRunner('kobitokaba', 0, 0), speed: 8 };
+  const half = run(st0, { steer: 0.5, brace: false, tap: false }, straight, 0.3);
+  const full = run(st0, { steer: 1, brace: false, tap: false }, straight, 0.3);
+  expect(half.yaw).toBeGreaterThan(0);
+  expect(full.yaw).toBeGreaterThan(half.yaw * 1.5);
+});

@@ -26,3 +26,11 @@ export function isUnlocked(progress, ids, index) {
   if (index === 0) return true;
   return progress.cleared.includes(ids[index - 1]);
 }
+
+// ちょっとした目印（あそびかたを見た、など）
+export function loadFlag(storage, name) {
+  try { return storage?.getItem(`${KEY}:${name}`) === '1'; } catch { return false; }
+}
+export function saveFlag(storage, name) {
+  try { storage?.setItem(`${KEY}:${name}`, '1'); } catch { /* 保存できなくても続ける */ }
+}

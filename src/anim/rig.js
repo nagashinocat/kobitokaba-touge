@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GAITS, strideFreq, airborne, legPose } from './gait.js';
+import { PARAMS } from '../sim/params.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';
 // 公開先が .glb を配れないときは、base64 にした .json で配る（VITE_MODEL_EXT=json）
@@ -39,14 +41,16 @@ export function classifyBones(bones, bbox) {
   const meanX = (n) => { const t = subtree(n); return t.reduce((a, m) => a + by.get(m).worldPos.x, 0) / t.length; };
 
   // 人型（Mixamo）の骨組み: 腕を前脚、脚を後ろ脚として扱う
-  if (by.has('mixamorig:Hips')) {
-    const chainFrom = (n) => (by.has(n) ? mainChain(n).slice(0, 4) : []);
+  // three.js は読み込み時に名前の「:」を消すので、両方の書き方を探す
+  const mx = (n) => [`mixamorig:${n}`, `mixamorig${n}`].find((x) => by.has(x)) ?? null;
+  if (mx('Hips')) {
+    const chainFrom = (n) => (mx(n) ? mainChain(mx(n)).slice(0, 4) : []);
     return {
       legs: {
-        fl: chainFrom('mixamorig:LeftShoulder'), fr: chainFrom('mixamorig:RightShoulder'),
-        bl: chainFrom('mixamorig:LeftUpLeg'), br: chainFrom('mixamorig:RightUpLeg'),
+        fl: chainFrom('LeftShoulder'), fr: chainFrom('RightShoulder'),
+        bl: chainFrom('LeftUpLeg'), br: chainFrom('RightUpLeg'),
       },
-      head: by.has('mixamorig:Head') ? 'mixamorig:Head' : null,
+      head: mx('Head'),
       forward: 1,
       biped: true,
     };
@@ -152,14 +156,16 @@ export async function loadAnimal(name, loader = new GLTFLoader()) {
     const root = new THREE.Group();
     root.add(model);
     const view = { root, legs, head: byName.get(r.head) ?? null, forward: 1, name, height: info.height, rest: new Map(), axes: new Map() };
-    // 目の位置（元モデル単位）を、頭の骨からのずれとして覚えておく
-    const hp = info2.find((b) => b.name === r.head)?.worldPos;
-    if (hp && info.eyeAt) {
+    prepareRig(view, model);
+    // 目の位置（元モデル単位）を、実際の頭の骨の位置からのずれとして覚えておく
+    // （骨組みによっては骨の座標の取り方が違うので、読み込んだ後の本当の位置を使う）
+    if (view.head && info.eyeAt) {
+      root.updateMatrixWorld(true);
+      const headLocal = root.worldToLocal(view.head.getWorldPosition(new THREE.Vector3()));
       const f = r.forward;
-      view.eyeOffset = new THREE.Vector3(0, (info.eyeAt.y - hp.y) * s, (info.eyeAt.z - hp.z) * f * s);
+      view.eyeOffset = new THREE.Vector3(0, info.eyeAt.y * s, info.eyeAt.z * f * s).sub(new THREE.Vector3(0, headLocal.y, headLocal.z));
       view.eyeSpread = info.eyeAt.x * s;
     }
-    prepareRig(view, model);
     return view;
   } catch (e) {
     console.warn(`model ${name} failed, using fallback`, e);
@@ -181,7 +187,13 @@ function prepareRig(view, model) {
       view.axes.set(b, lateral.clone().applyQuaternion(q.clone().invert()).normalize());
     }
   }
-  if (view.head) view.rest.set(view.head, view.head.quaternion.clone());
+  // 首と頭（キリンが首を振る）
+  for (const b of [view.head, view.head?.parent?.isBone ? view.head.parent : null]) {
+    if (!b) continue;
+    view.rest.set(b, b.quaternion.clone());
+    b.parent.getWorldQuaternion(q);
+    view.axes.set(b, lateral.clone().applyQuaternion(q.clone().invert()).normalize());
+  }
 }
 
 const tmpQ = new THREE.Quaternion();
@@ -192,37 +204,57 @@ function swing(view, bone, angle) {
   bone.quaternion.copy(rest).premultiply(tmpQ);
 }
 
-/** 走りのアニメ。state: {speed, mode, slip, steer}, t: 秒 */
+/** 走りのアニメ（gait.js の研究にもとづく足運び）。state: {speed, mode, slip, steer}, t: 秒 */
 export function animateGait(view, state, t) {
+  const g = GAITS[view.name] ?? GAITS.kobitokaba;
   const v = state.speed ?? 0;
+  const top = PARAMS[view.name]?.topSpeed ?? 22;
+  const run = Math.min(1, v / top);
   const h = view.height;
-  // 歩幅と周期: 脚の長さに対してだいたい合うように
-  const freq = 1.2 + v / (h * 2.2);
-  view.phase = (view.phase ?? 0) + freq * (t - (view.lastT ?? t)) * Math.PI * 2;
+  const dt = Math.min(0.1, Math.max(0, t - (view.lastT ?? t)));
   view.lastT = t;
+  view.phase = ((view.phase ?? 0) + strideFreq(view.name, v) * dt) % 1;
   const ph = view.phase;
-  const amp = Math.min(0.75, 0.15 + v * 0.05);
+  const air = airborne(view.name, v);
+  const duty = v < 1 ? 1 : Math.max(0.25, g.duty + (1 - run) * 0.15 - air * 0.5);
+  const amp = g.swing * Math.min(1, 0.25 + run * 0.85);
   const drift = state.mode === 'drift';
   const mizo = state.mode === 'mizo';
-  const phases = { fl: 0, br: 0, fr: Math.PI, bl: Math.PI }; // トロット
+  const biped = g.kind === 'biped';
   for (const [k, chain] of Object.entries(view.legs)) {
     if (!chain.length) continue;
-    const a = Math.sin(ph + phases[k]);
-    let upper = a * amp;
-    let lower = Math.max(0, -Math.cos(ph + phases[k])) * amp * 1.1;
-    if (drift && k[0] === 'f') { upper = -0.45; lower = 0; } // 前脚を突っ張る
+    const pose = legPose(ph + g.phases[k], duty);
+    let upper = pose.angle * amp;
+    let lower = pose.knee * g.knee * Math.min(1, 0.3 + run);
+    if (v < 1) { upper = 0; lower = 0; }
+    if (biped && k[0] === 'f') {
+      // 人型の腕: 肩はそのまま、腕を振り、ひじを曲げる
+      if (chain[1]) swing(view, chain[1], -upper * 0.8);
+      if (chain[2]) swing(view, chain[2], -0.9);
+      continue;
+    }
+    if (drift && k[0] === 'f') { upper = -0.5; lower = 0.1; } // 前脚を突っ張って横滑り
     if (mizo) {
       const inside = (state.steer ?? 0) > 0 ? 'l' : 'r';
-      if (k[1] === inside && k[0] === 'f') { upper = -0.2; lower = 0.5; }
+      if (k[1] === inside && k[0] === 'f') { upper = -0.2; lower = 0.6; } // 内側の前脚を溝に落とす
     }
     swing(view, chain[0], upper);
     if (chain[1]) swing(view, chain[1], -lower * 0.6);
     if (chain[2]) swing(view, chain[2], lower);
   }
-  // 体の上下動と傾き
+  // 体: 接地のたびに沈み、蹴って浮く。ギャロップは前後に揺れる
   const body = view.root.children[0];
   if (body) {
-    body.position.y = Math.abs(Math.sin(ph)) * amp * h * 0.06;
+    const bounce = Math.abs(Math.sin(Math.PI * g.bounces * ph));
+    body.position.y = (g.bob * run * bounce + air * 0.6 * Math.max(0, Math.sin(Math.PI * g.bounces * ph))) * h;
+    const pitch = Math.sin(2 * Math.PI * ph) * g.pitch * run;
+    body.rotation.x = pitch;
     body.rotation.z = drift ? -(state.slip ?? 0) * 0.35 : 0;
+    // キリン: 首を体の揺れと逆に振る
+    if (g.neck && view.head) {
+      const neckSwing = -Math.sin(2 * Math.PI * ph + 0.6) * g.neck * run;
+      if (view.head.parent?.isBone && view.rest.has(view.head.parent)) swing(view, view.head.parent, neckSwing * 0.6);
+      swing(view, view.head, neckSwing * 0.4);
+    }
   }
 }

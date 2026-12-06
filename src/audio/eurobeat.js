@@ -1,27 +1,44 @@
-// ユーロビート風のオリジナルBGM（Web Audio で合成）と効果音。
-// メロディは seed から自動で作る自作のもの。既存曲のメロディや音源は使わない。
+// ユーロビート風のオリジナルBGM（自作のメロディと進行）と効果音。
+// 楽器はサンプル音源（FluidR3 GM, MIT）を Web Audio で鳴らし、ドラムはドラムマシン風に合成する。
 export const BPM = 155;
 const BEAT = 60 / BPM;
 export const loopSeconds = (bars) => bars * 4 * BEAT;
 
-// A マイナー。コード進行: Am F G Em | Am F G E（短調の走り屋らしい進行）
+// A マイナー。コード進行: Am F G Em | Am F G E
 const CHORDS = [
   [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59],
   [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59],
 ];
-const SCALE = [0, 2, 3, 5, 7, 8, 10, 11]; // ハーモニックマイナー寄り
+const SCALE = [0, 2, 3, 5, 7, 8, 10, 11];
+
+// サンプルを持つ楽器: フォルダ、収録範囲（3半音おき）、音量、余韻
+export const SAMPLED = {
+  bass: { folder: 'synth_bass_1', lo: 24, hi: 51, gain: 0.9, release: 0.05 },
+  guitar: { folder: 'electric_guitar_muted', lo: 40, hi: 64, gain: 0.55, release: 0.04 },
+  piano: { folder: 'acoustic_grand_piano', lo: 48, hi: 84, gain: 0.5, release: 0.25 },
+  strings: { folder: 'string_ensemble_1', lo: 45, hi: 81, gain: 0.3, release: 0.6 },
+  brass: { folder: 'synth_brass_1', lo: 48, hi: 84, gain: 0.6, release: 0.12 },
+  lead: { folder: 'lead_2_sawtooth', lo: 57, hi: 93, gain: 0.42, release: 0.1 },
+  hit: { folder: 'orchestra_hit', lo: 48, hi: 72, gain: 0.5, release: 0.3 },
+};
+
+/** その音に使うサンプル（いちばん近い収録音） */
+export function sampleFor(inst, note) {
+  const s = SAMPLED[inst];
+  const m = Math.max(s.lo, Math.min(s.hi, s.lo + Math.round((note - s.lo) / 3) * 3));
+  return { folder: s.folder, note: m, rate: 2 ** ((note - m) / 12) };
+}
 
 function rng(seed) {
   let x = (seed * 2654435761) >>> 0 || 1;
   return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
 }
 
-/** 純粋関数。{t 秒, note MIDI, dur 秒, inst} の並びを返す */
+/** 純粋関数。{t 秒, note MIDI, dur 秒, inst, vel?} の並びを返す */
 export function buildPattern(bars, seed) {
   const out = [];
   const r = rng(seed);
   const s16 = BEAT / 4;
-  // メロディの「型」を2小節ぶん作り、繰り返しながら少し変える（覚えやすさ）
   const motif = [];
   for (let i = 0; i < 32; i++) {
     const on = i % 4 === 0 ? r() < 0.9 : i % 2 === 0 ? r() < 0.6 : r() < 0.35;
@@ -30,17 +47,27 @@ export function buildPattern(bars, seed) {
   for (let bar = 0; bar < bars; bar++) {
     const chord = CHORDS[bar % CHORDS.length];
     const t0 = bar * 4 * BEAT;
+    const half = bar % 8 >= 4; // 後半は盛り上げる
+    // ドラム
+    if (bar % 4 === 0) out.push({ t: t0, note: 0, dur: 1.5, inst: 'crash' });
     for (let b = 0; b < 4; b++) {
       const tb = t0 + b * BEAT;
-      out.push({ t: tb, note: 36, dur: 0.18, inst: 'kick' });
-      out.push({ t: tb + BEAT / 2, note: 0, dur: 0.12, inst: 'hat' });
-      if (b % 2 === 1) out.push({ t: tb, note: 0, dur: 0.15, inst: 'snare' });
-      // ベース: 8分でオクターブを跳ねる
-      out.push({ t: tb, note: chord[0] - 24, dur: BEAT / 2 * 0.9, inst: 'bass' });
-      out.push({ t: tb + BEAT / 2, note: chord[0] - 12, dur: BEAT / 2 * 0.9, inst: 'bass' });
+      out.push({ t: tb, note: 36, dur: 0.25, inst: 'kick' });
+      if (b % 2 === 1) { out.push({ t: tb, note: 0, dur: 0.18, inst: 'snare' }); out.push({ t: tb, note: 0, dur: 0.2, inst: 'clap' }); }
     }
-    // コードのシンセ（裏で短く）
-    for (const n of chord) out.push({ t: t0 + BEAT * 0.5, note: n, dur: BEAT * 0.4, inst: 'pad' }), out.push({ t: t0 + BEAT * 2.5, note: n, dur: BEAT * 0.4, inst: 'pad' });
+    for (let i = 0; i < 16; i++) out.push({ t: t0 + i * s16, note: 0, dur: i % 4 === 2 ? 0.16 : 0.04, inst: i % 4 === 2 ? 'ohat' : 'chat', vel: i % 2 ? 0.6 : 1 });
+    // ベース: 8分でオクターブを跳ねる
+    for (let i = 0; i < 8; i++) out.push({ t: t0 + i * BEAT / 2, note: chord[0] - 24 + (i % 2) * 12, dur: BEAT / 2 * 0.85, inst: 'bass' });
+    // ストリングス: 小節いっぱいの和音
+    for (const n of chord) out.push({ t: t0, note: n, dur: 4 * BEAT, inst: 'strings' });
+    // ピアノ: シンコペーションの和音
+    for (const i of [2, 6, 10, 13]) for (const n of chord) out.push({ t: t0 + i * s16, note: n + 12, dur: s16 * 1.5, inst: 'piano' });
+    // ブラス: 4小節目ごとのキメ
+    if (bar % 4 === 3) for (const i of [0, 6, 12]) for (const n of chord) out.push({ t: t0 + i * s16, note: n + 12, dur: s16 * 1.6, inst: 'brass' });
+    // オーケストラヒット: 区切りの頭
+    if (bar % 4 === 0) out.push({ t: t0, note: chord[0] + 12, dur: 0.6, inst: 'hit' });
+    // ギター: 後半は16分の刻み
+    if (half) for (let i = 0; i < 16; i++) out.push({ t: t0 + i * s16, note: chord[0] - 12, dur: s16 * 0.8, inst: 'guitar', vel: i % 4 === 0 ? 1 : 0.7 });
     // リード: 型をなぞりつつ、コードの音から音階で上下
     let deg = 0;
     for (let i = 0; i < 16; i++) {
@@ -58,28 +85,65 @@ export function buildPattern(bars, seed) {
 }
 
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
+const BASE = import.meta.env?.BASE_URL ?? '/';
 
-export function createAudio() {
-  let ac = null, master = null, bgmGain = null, noiseBuf = null, delay = null;
+/** opts.context: 試聴用に OfflineAudioContext を渡せる */
+export function createAudio(opts = {}) {
+  let ac = null, master = null, bgmGain = null, noiseBuf = null, delay = null, reverb = null;
   let timer = null, loopStart = 0, nextIdx = 0, loopN = 0;
   const pattern = buildPattern(8, 7);
   const L = loopSeconds(8);
+  const samples = new Map(); // "folder/note" → AudioBuffer
+  let loading = null;
 
   function init() {
     if (ac) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    ac = new AC();
-    master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
-    bgmGain = ac.createGain(); bgmGain.gain.value = 0.55; bgmGain.connect(master);
-    // リード用の短いディレイ（ユーロビートらしい広がり）
+    if (opts.context) ac = opts.context;
+    else {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ac = new AC();
+    }
+    master = ac.createGain(); master.gain.value = 0.7; master.connect(ac.destination);
+    bgmGain = ac.createGain(); bgmGain.gain.value = 0.55;
+    if (ac.createDynamicsCompressor) {
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+      bgmGain.connect(comp); comp.connect(master);
+    } else bgmGain.connect(master);
+    // 短いディレイ（リード用）と、合成した残響（ホールの広がり）
     delay = ac.createDelay(1); delay.delayTime.value = BEAT * 0.75;
-    const fb = ac.createGain(); fb.gain.value = 0.28;
-    const wet = ac.createGain(); wet.gain.value = 0.3;
+    const fb = ac.createGain(); fb.gain.value = 0.25;
+    const wet = ac.createGain(); wet.gain.value = 0.25;
     delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(bgmGain);
+    if (ac.createConvolver) {
+      reverb = ac.createConvolver();
+      const len = ac.sampleRate * 1.6, ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
+      reverb.buffer = ir;
+      const rv = ac.createGain(); rv.gain.value = 0.18;
+      reverb.connect(rv); rv.connect(bgmGain);
+    }
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  // 楽器のサンプルを読み込む（失敗した音は鳴らないだけ）
+  function loadSamples() {
+    if (loading || !ac) return loading;
+    const jobs = [];
+    for (const s of Object.values(SAMPLED)) {
+      for (let m = s.lo; m <= s.hi; m += 3) {
+        const key = `${s.folder}/${m}`;
+        jobs.push(fetch(`${BASE}assets/sounds/${key}.mp3`)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+          .then((b) => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)))
+          .then((buf) => samples.set(key, buf))
+          .catch(() => {}));
+      }
+    }
+    loading = Promise.all(jobs);
+    return loading;
   }
 
   const env = (g, t, a, peak, dur) => {
@@ -94,32 +158,49 @@ export function createAudio() {
     s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + dur + 0.02);
     return f;
   }
-  function osc(t, type, freq, dur, peak, { cutoff = 4000, out = bgmGain, detune = 0, attack = 0.005 } = {}) {
-    const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = detune;
+  function osc(t, type, freq, dur, peak, { cutoff = 4000, out = bgmGain, attack = 0.005 } = {}) {
+    const o = ac.createOscillator(); o.type = type; o.frequency.value = freq;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff;
     const g = ac.createGain(); env(g, t, attack, peak, dur);
     o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
     return { o, g };
   }
-  function play(e, t) {
+  function sampled(e, t) {
+    const spec = SAMPLED[e.inst];
+    const s = sampleFor(e.inst, e.note);
+    const buf = samples.get(`${s.folder}/${s.note}`);
+    if (!buf) return;
+    const src = ac.createBufferSource();
+    src.buffer = buf; src.playbackRate.value = s.rate;
+    const g = ac.createGain();
+    const peak = spec.gain * (e.vel ?? 1);
+    g.gain.setValueAtTime(peak, t);
+    g.gain.setValueAtTime(peak, t + e.dur);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + e.dur + spec.release);
+    src.connect(g); g.connect(bgmGain);
+    if (e.inst === 'lead') g.connect(delay);
+    if (reverb && (e.inst === 'strings' || e.inst === 'piano' || e.inst === 'brass' || e.inst === 'hit' || e.inst === 'lead')) g.connect(reverb);
+    src.start(t); src.stop(t + e.dur + spec.release + 0.05);
+  }
+  // ドラムマシン風（ユーロビートのドラムは本来ドラムマシン）
+  function drum(e, t) {
+    const v = e.vel ?? 1;
     switch (e.inst) {
       case 'kick': {
-        const { o } = osc(t, 'sine', 150, 0.22, 0.9, { cutoff: 800 });
-        o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+        const { o } = osc(t, 'sine', 160, 0.3, 1.0, { cutoff: 900 });
+        o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.11);
+        noise(t, 0.012, 'highpass', 3000, 0.35); // アタックのクリック
         break;
       }
-      case 'snare': noise(t, 0.16, 'highpass', 1500, 0.35); osc(t, 'triangle', 190, 0.08, 0.2); break;
-      case 'hat': noise(t, 0.09, 'highpass', 7500, 0.18); break;
-      case 'bass': osc(t, 'sawtooth', mtof(e.note), e.dur, 0.32, { cutoff: 700 }); break;
-      case 'pad': osc(t, 'square', mtof(e.note), e.dur, 0.05, { cutoff: 2200 }); break;
-      case 'lead': {
-        for (const dt of [-9, 9]) {
-          const { g } = osc(t, 'sawtooth', mtof(e.note), e.dur, 0.09, { cutoff: 3800, detune: dt });
-          g.connect(delay);
-        }
-        break;
-      }
+      case 'snare': noise(t, 0.2, 'bandpass', 1900, 0.4); osc(t, 'triangle', 185, 0.09, 0.28); break;
+      case 'clap': for (const d of [0, 0.011, 0.022]) noise(t + d, d === 0.022 ? 0.18 : 0.012, 'bandpass', 1300, 0.22); break;
+      case 'chat': noise(t, 0.035, 'highpass', 8500, 0.06 * v); break;
+      case 'ohat': noise(t, 0.16, 'highpass', 7500, 0.09); break;
+      case 'crash': noise(t, 1.4, 'highpass', 5000, 0.12); break;
     }
+  }
+  function play(e, t) {
+    if (SAMPLED[e.inst]) sampled(e, t); else drum(e, t);
   }
   function schedule() {
     const ahead = ac.currentTime + 0.15;
@@ -146,7 +227,13 @@ export function createAudio() {
   return {
     /** 最初のタップで呼ぶ（iPhone は操作がないと音を出せない）。失敗してもゲームは進む */
     async unlock() {
-      try { init(); if (ac && ac.state !== 'running') await ac.resume(); } catch (e) { console.warn('audio unlock failed', e); }
+      try { init(); if (ac && ac.state !== 'running' && !opts.context) await ac.resume(); loadSamples(); } catch (e) { console.warn('audio unlock failed', e); }
+    },
+    /** 試聴用: サンプルの読み込みを待って、seconds 秒ぶんを先に全部予約する */
+    async scheduleAll(seconds) {
+      init(); await loadSamples();
+      loopStart = 0.05;
+      for (let n = 0; n * L < seconds; n++) for (const e of pattern) if (n * L + e.t < seconds) play(e, loopStart + n * L + e.t);
     },
     /** iPhone のロック・着信のあとは interrupted になる。次のタップで unlock し直す */
     needsUnlock() { return !ac || ac.state !== 'running'; },

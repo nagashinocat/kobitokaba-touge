@@ -31,3 +31,12 @@ test('サイのしっぽ（地面に届かない鎖）は脚にならない', ()
   expect(all).not.toContain('Bone_010');
   expect(all).not.toContain('Bone_015');
 });
+
+test('パンダ: 読み込み時に骨の名前から「:」が消えても（three.js の仕様）人型と分かる', () => {
+  const ren = (n) => n && n.replace(':', '');
+  const bones = panda.bones.map((b) => ({ ...b, name: ren(b.name), parent: ren(b.parent) }));
+  const r = classifyBones(bones, panda.bbox);
+  expect(r.head).toBe('mixamorigHead');
+  expect(r.legs.bl[0]).toBe('mixamorigLeftUpLeg');
+  expect(r.legs.fr[0]).toBe('mixamorigRightShoulder');
+});

@@ -63,7 +63,7 @@ export function attachEyes(view, color, { withLight = false, length = 16 } = {})
       sp.position.set(x, 0, 0.03);
       return sp;
     };
-    const s0 = Math.max(0.5, h * 0.55);
+    const s0 = Math.min(0.9, Math.max(0.5, h * 0.55));
     eyes.add(beam, sprite(color, s0 * 2.2, 0.35), sprite(color, s0, 1), sprite(0xffffff, s0 * 0.28, 1));
   }
   let light = null;

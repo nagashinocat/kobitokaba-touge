@@ -36,3 +36,13 @@ test('壊れた保存データでも動く', () => {
   s.setItem(KEY, '{oops');
   expect(loadProgress(s).cleared).toEqual([]);
 });
+
+import { loadFlag, saveFlag } from '../src/progress.js';
+test('あそびかたを見たかどうかを覚える（保存できなくてもエラーにならない）', () => {
+  const s = mem();
+  expect(loadFlag(s, 'howto')).toBe(false);
+  saveFlag(s, 'howto');
+  expect(loadFlag(s, 'howto')).toBe(true);
+  expect(loadFlag(broken, 'howto')).toBe(false);
+  expect(() => saveFlag(broken, 'howto')).not.toThrow();
+});

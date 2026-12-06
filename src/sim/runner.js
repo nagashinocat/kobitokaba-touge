@@ -46,7 +46,7 @@ function substep(st, input, course, dt) {
     // ゴリラの特技: ガードレールをつかんで回る
     st.mode = 'grab';
     st.timer = GRAB_TIME;
-  } else if (st.mode === 'run' && steer !== 0 && brace && st.speed > p.topSpeed * 0.5) {
+  } else if (st.mode === 'run' && Math.abs(steer) > 0.3 && brace && st.speed > p.topSpeed * 0.5) {
     st.mode = 'drift';
     st.timer = DRIFT_EXIT;
   }
@@ -66,14 +66,14 @@ function substep(st, input, course, dt) {
     st.speed += p.accel * dt * Math.min(1, Math.max(room, 0) / 2);
   } else if (st.mode === 'grab') {
     st.speed = Math.max(st.speed * GRAB_KEEP ** dt, MIN_SPEED * 2);
-  } else if (st.mode === 'run' && steer === 0 && brace) {
+  } else if (st.mode === 'run' && Math.abs(steer) <= 0.3 && brace) {
     st.speed -= p.braceBrake * dt;
   } else if (st.mode === 'drift') {
     st.speed -= (1 - p.driftGrip) * 4 * dt;
   } else {
     // 曲がっている間は加速がにぶる（4本足で踏ん張りながら曲がるので）
     const room = p.topSpeed - st.speed;
-    st.speed += p.accel * (steer !== 0 ? 0.35 : 1) * dt * Math.min(1, Math.max(room, 0) / 2);
+    st.speed += p.accel * (1 - 0.65 * Math.abs(steer)) * dt * Math.min(1, Math.max(room, 0) / 2);
   }
   st.speed = Math.min(Math.max(st.speed, st.mode === 'bump' ? MIN_SPEED : 0), p.topSpeed);
 

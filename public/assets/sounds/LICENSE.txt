@@ -1,0 +1,4 @@
+Instrument samples: FluidR3_GM soundfont (Frank Wen), rendered to MP3 by
+midi-js-soundfonts (https://github.com/gleitz/midi-js-soundfonts), MIT License.
+Copyright (C) 2012 Benjamin Gleitzman. Permission is hereby granted, free of charge,
+to any person obtaining a copy of this software ... (MIT License).
