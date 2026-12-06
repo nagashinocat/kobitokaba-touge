@@ -135,7 +135,7 @@ function fallbackAnimal(name) {
 }
 
 // 上半分を白、下半分を黒に塗る（もとの模様は明るさとして少し残す）
-export function paintTwoTone(model, split = 0.74) {
+export function paintTwoTone(model, split = 0.62) {
   model.traverse((o) => {
     if (!o.isMesh) return;
     o.geometry.computeBoundingBox();

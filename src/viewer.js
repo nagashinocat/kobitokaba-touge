@@ -20,7 +20,7 @@ export async function animalViewer({ renderer, scene, camera }) {
     scene.add(v.root);
     views.push(v);
   }
-  camera.position.set(Number(p.get('cx') || 3.5), 2.2, Number(p.get('cz') || 5));
+  camera.position.set(Number(p.get('cx') || 3.5), Number(p.get('cy') || 2.2), Number(p.get('cz') || 5));
   camera.lookAt(0, 0.7, 0);
   const t0 = performance.now();
   (function loop(now) {
