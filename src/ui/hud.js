@@ -1,0 +1,165 @@
+// 画面の文字とボタン（DOM）。ゲームの中身には触らない。
+const css = `
+#ui{position:fixed;inset:0;pointer-events:none;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;color:#fff;
+  text-shadow:0 0 6px rgba(0,0,0,.8)}
+#ui .brace{position:absolute;left:30%;right:30%;bottom:max(18px,env(safe-area-inset-bottom));height:calc(25% - 30px);max-height:150px;
+  border-radius:999px;border:2px solid rgba(255,214,120,.55);background:rgba(255,190,80,.12);display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:20px;letter-spacing:.1em;color:#ffd890;transition:background .08s}
+#ui .brace.on{background:rgba(255,190,80,.45)}
+#ui .arrow{position:absolute;top:50%;font-size:42px;opacity:.18;transform:translateY(-50%)}
+#ui .arrow.l{left:14px} #ui .arrow.r{right:14px}
+#ui .top{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;right:166px;text-align:left}
+#ui .gap{font-size:13px;opacity:.9;line-height:1.4}
+#ui canvas.minimap{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px;width:150px;height:100px;
+  border-radius:12px;background:rgba(5,8,18,.55);border:1px solid rgba(255,255,255,.18)}
+#ui canvas.speedo{position:absolute;left:10px;bottom:max(14px,env(safe-area-inset-bottom));width:min(26vw,118px);height:min(26vw,118px)}
+#ui .trick{position:absolute;top:28%;left:0;right:0;text-align:center;font-size:34px;font-weight:900;font-style:italic;letter-spacing:.06em;
+  opacity:0;transition:opacity .25s, transform .25s;transform:scale(.8)}
+#ui .trick.show{opacity:1;transform:scale(1)}
+#ui .trick.drift{color:#8fe3ff} #ui .trick.mizo{color:#ffd36b}
+#ui .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
+  background:rgba(5,7,13,.55);pointer-events:auto}
+#ui .title{font-size:44px;font-weight:900;font-style:italic;letter-spacing:.04em;
+  background:linear-gradient(180deg,#fff 0%,#ffd36b 55%,#ff7a2a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 0 #2a0a00)}
+#ui .sub{font-size:15px;opacity:.85;line-height:1.7}
+#ui .big{font-size:30px;font-weight:900}
+#ui button{pointer-events:auto;font:inherit;font-size:20px;font-weight:800;padding:14px 34px;border-radius:999px;border:0;
+  background:#ffd36b;color:#1a1206;box-shadow:0 4px 0 #b77a1a}
+#ui .select{gap:10px;justify-content:flex-start;padding-top:max(40px,env(safe-area-inset-top));overflow-y:auto}
+#ui .select .item{pointer-events:auto;width:min(86vw,360px);text-align:left;padding:12px 16px;border-radius:14px;border:0;
+  background:rgba(255,255,255,.08);color:#fff;box-shadow:none;font-size:18px;font-weight:800}
+#ui .select .item small{display:block;font-size:13px;font-weight:500;opacity:.75;margin-top:2px}
+#ui .select .item.locked{opacity:.35}
+#ui .select .item.cleared{border:1px solid rgba(255,211,107,.6)}
+#ui .count{position:absolute;top:38%;left:0;right:0;text-align:center;font-size:72px;font-weight:900;font-style:italic;color:#ffd36b}
+`;
+
+export function createHud(root) {
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+  root.innerHTML = `
+    <div class="arrow l">◀</div><div class="arrow r">▶</div>
+    <div class="brace">踏ん張り</div>
+    <div class="top"><div class="gap"></div></div>
+    <canvas class="minimap" width="300" height="200"></canvas>
+    <canvas class="speedo" width="236" height="236"></canvas>
+    <div class="trick"></div>
+    <div class="count"></div>`;
+  const $ = (s) => root.querySelector(s);
+  let trickTimer = 0;
+  // ミニマップ: コースの形を一度だけ描き、毎フレーム点だけ描き足す
+  const mm = $('canvas.minimap'), mmx = mm.getContext('2d');
+  let mmBase = null, mmT = null;
+  // 速度メーター
+  const sp = $('canvas.speedo'), spx = sp.getContext('2d');
+  let lastKmh = -1;
+  let overlay = null;
+  return {
+    /** points: コースを等間隔に並べた {x,z}（ワールド座標） */
+    setupMinimap(points) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of points) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+      const pad = 18, W = mm.width, H = mm.height;
+      const k = Math.min((W - pad * 2) / (maxX - minX || 1), (H - pad * 2) / (maxZ - minZ || 1));
+      const ox = (W - (maxX - minX) * k) / 2, oz = (H - (maxZ - minZ) * k) / 2;
+      mmT = (x, z) => [ox + (x - minX) * k, oz + (z - minZ) * k];
+      mmBase = document.createElement('canvas');
+      mmBase.width = W; mmBase.height = H;
+      const g = mmBase.getContext('2d');
+      g.lineJoin = g.lineCap = 'round';
+      for (const [w, c] of [[9, 'rgba(0,0,0,.6)'], [5, 'rgba(230,230,240,.85)']]) {
+        g.beginPath();
+        points.forEach((p, i) => { const [a, b] = mmT(p.x, p.z); i ? g.lineTo(a, b) : g.moveTo(a, b); });
+        g.strokeStyle = c; g.lineWidth = w; g.stroke();
+      }
+      const [gx, gz] = mmT(points[points.length - 1].x, points[points.length - 1].z);
+      g.fillStyle = '#ffd36b'; g.fillRect(gx - 5, gz - 5, 10, 10); // ゴール
+    },
+    /** dots: [{x, z, color, r}] */
+    updateMinimap(dots) {
+      if (!mmBase) return;
+      mmx.clearRect(0, 0, mm.width, mm.height);
+      mmx.drawImage(mmBase, 0, 0);
+      for (const d of dots) {
+        const [a, b] = mmT(d.x, d.z);
+        mmx.beginPath(); mmx.arc(a, b, d.r ?? 8, 0, 7);
+        mmx.fillStyle = d.color; mmx.fill();
+        mmx.lineWidth = 3; mmx.strokeStyle = '#000'; mmx.stroke();
+      }
+    },
+    setSpeed(kmh) {
+      const v = Math.round(kmh);
+      if (v === lastKmh) return;
+      lastKmh = v;
+      const W = sp.width, c = W / 2, R = W * 0.44, max = 100;
+      const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+      spx.clearRect(0, 0, W, W);
+      spx.beginPath(); spx.arc(c, c, R + 6, 0, 7); spx.fillStyle = 'rgba(5,8,18,.6)'; spx.fill();
+      spx.lineWidth = 10; spx.lineCap = 'butt';
+      spx.beginPath(); spx.arc(c, c, R - 8, a0, a1); spx.strokeStyle = 'rgba(255,255,255,.15)'; spx.stroke();
+      const frac = Math.min(1, kmh / max);
+      spx.beginPath(); spx.arc(c, c, R - 8, a0, a0 + (a1 - a0) * frac);
+      spx.strokeStyle = frac > 0.8 ? '#ff6a3a' : '#ffd36b'; spx.stroke();
+      spx.fillStyle = 'rgba(255,255,255,.8)'; spx.font = '600 18px system-ui'; spx.textAlign = 'center'; spx.textBaseline = 'middle';
+      for (let t = 0; t <= max; t += 20) {
+        const a = a0 + (a1 - a0) * (t / max);
+        spx.fillText(String(t), c + Math.cos(a) * (R - 34), c + Math.sin(a) * (R - 34));
+      }
+      const a = a0 + (a1 - a0) * frac;
+      spx.strokeStyle = '#ff4a3a'; spx.lineWidth = 5; spx.lineCap = 'round';
+      spx.beginPath(); spx.moveTo(c, c); spx.lineTo(c + Math.cos(a) * (R - 14), c + Math.sin(a) * (R - 14)); spx.stroke();
+      spx.beginPath(); spx.arc(c, c, 7, 0, 7); spx.fillStyle = '#ff4a3a'; spx.fill();
+      spx.fillStyle = '#fff'; spx.font = '900 40px system-ui';
+      spx.fillText(String(v), c, c + R * 0.42);
+      spx.font = '600 15px system-ui'; spx.fillStyle = 'rgba(255,255,255,.7)';
+      spx.fillText('km/h', c, c + R * 0.74);
+    },
+    setBrace(on) { $('.brace').classList.toggle('on', on); },
+    setTop(text) { $('.gap').textContent = text; },
+    setCount(text) { $('.count').textContent = text; },
+    trick(kind) {
+      const el = $('.trick');
+      el.className = `trick show ${kind}`;
+      el.textContent = kind === 'drift' ? 'ドリフト！' : '溝落とし！';
+      clearTimeout(trickTimer);
+      trickTimer = setTimeout(() => el.classList.remove('show'), 700);
+    },
+    /** 真ん中に画面を出す。buttons: [{label, onClick}] */
+    show(html, buttons = []) {
+      overlay?.remove();
+      overlay = document.createElement('div');
+      overlay.className = 'center';
+      overlay.innerHTML = html;
+      for (const b of buttons) {
+        const el = document.createElement('button');
+        el.textContent = b.label;
+        el.addEventListener('click', (e) => { e.stopPropagation(); b.onClick(); });
+        el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+        overlay.appendChild(el);
+      }
+      root.appendChild(overlay);
+    },
+    hide() { overlay?.remove(); overlay = null; },
+    /** 峠選び。items: [{title, sub, locked, cleared, onClick}] */
+    showSelect(items) {
+      overlay?.remove();
+      overlay = document.createElement('div');
+      overlay.className = 'center select';
+      overlay.innerHTML = '<div class="title" style="font-size:30px">峠をえらぶ</div>';
+      items.forEach((it, i) => {
+        const el = document.createElement('button');
+        el.className = `item${it.locked ? ' locked' : ''}${it.cleared ? ' cleared' : ''}`;
+        el.disabled = !!it.locked;
+        el.innerHTML = `${it.locked ? '🔒 ' : it.cleared ? '★ ' : ''}${i + 1}. ${it.title}<small>${it.locked ? '前の峠のヌシを倒すと解放' : it.sub}</small>`;
+        el.addEventListener('click', (e) => { e.stopPropagation(); if (!it.locked) it.onClick(); });
+        overlay.appendChild(el);
+      });
+      root.appendChild(overlay);
+    },
+    setControlsVisible(v) {
+      for (const s of ['.brace', '.arrow.l', '.arrow.r', 'canvas.speedo', 'canvas.minimap']) $(s).style.display = v ? '' : 'none';
+    },
+  };
+}

@@ -1,0 +1,496 @@
+{
+ "bones": [
+  {
+   "name": "mixamorig:Hips",
+   "parent": null,
+   "worldPos": {
+    "x": -0.0026,
+    "y": 0.6101,
+    "z": 0.0092
+   },
+   "depth": 1
+  },
+  {
+   "name": "mixamorig:Spine",
+   "parent": "mixamorig:Hips",
+   "worldPos": {
+    "x": 0.0005,
+    "y": 0.7624,
+    "z": 0.0062
+   },
+   "depth": 2
+  },
+  {
+   "name": "mixamorig:Spine1",
+   "parent": "mixamorig:Spine",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.9147,
+    "z": 0.0033
+   },
+   "depth": 3
+  },
+  {
+   "name": "mixamorig:Spine2",
+   "parent": "mixamorig:Spine1",
+   "worldPos": {
+    "x": -0.001,
+    "y": 1.0671,
+    "z": 0.0162
+   },
+   "depth": 4
+  },
+  {
+   "name": "mixamorig:Neck",
+   "parent": "mixamorig:Spine2",
+   "worldPos": {
+    "x": 0.002,
+    "y": 1.1949,
+    "z": 0.0073
+   },
+   "depth": 5
+  },
+  {
+   "name": "mixamorig:Head",
+   "parent": "mixamorig:Neck",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 1.263,
+    "z": 0.0033
+   },
+   "depth": 6
+  },
+  {
+   "name": "mixamorig:HeadTop_End",
+   "parent": "mixamorig:Head",
+   "worldPos": {
+    "x": 0.0396,
+    "y": 1.6866,
+    "z": 0.0329
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_033",
+   "parent": "mixamorig:Head",
+   "worldPos": {
+    "x": -0.1627,
+    "y": 1.4244,
+    "z": 0.1693
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_032",
+   "parent": "Bone_033",
+   "worldPos": {
+    "x": -0.176,
+    "y": 1.3912,
+    "z": 0.1494
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_035",
+   "parent": "mixamorig:Head",
+   "worldPos": {
+    "x": 0.1693,
+    "y": 1.4244,
+    "z": 0.1693
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_034",
+   "parent": "Bone_035",
+   "worldPos": {
+    "x": 0.1826,
+    "y": 1.3912,
+    "z": 0.1494
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_037",
+   "parent": "mixamorig:Head",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 1.3646,
+    "z": 0.3021
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_036",
+   "parent": "Bone_037",
+   "worldPos": {
+    "x": -0.0033,
+    "y": 1.3646,
+    "z": 0.3154
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_039",
+   "parent": "mixamorig:Head",
+   "worldPos": {
+    "x": -0.1959,
+    "y": 1.6104,
+    "z": 0.0232
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_038",
+   "parent": "Bone_039",
+   "worldPos": {
+    "x": -0.2357,
+    "y": 1.6236,
+    "z": -0.0033
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_041",
+   "parent": "mixamorig:Head",
+   "worldPos": {
+    "x": 0.2025,
+    "y": 1.6104,
+    "z": 0.0232
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_040",
+   "parent": "Bone_041",
+   "worldPos": {
+    "x": 0.2357,
+    "y": 1.6236,
+    "z": -0.0033
+   },
+   "depth": 8
+  },
+  {
+   "name": "headfront",
+   "parent": "mixamorig:Head",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 1.263,
+    "z": 0.283
+   },
+   "depth": 7
+  },
+  {
+   "name": "mixamorig:LeftShoulder",
+   "parent": "mixamorig:Spine2",
+   "worldPos": {
+    "x": 0.0525,
+    "y": 1.1801,
+    "z": 0.0377
+   },
+   "depth": 5
+  },
+  {
+   "name": "mixamorig:LeftArm",
+   "parent": "mixamorig:LeftShoulder",
+   "worldPos": {
+    "x": 0.2357,
+    "y": 1.1256,
+    "z": -0.0166
+   },
+   "depth": 6
+  },
+  {
+   "name": "mixamorig:LeftForeArm",
+   "parent": "mixamorig:LeftArm",
+   "worldPos": {
+    "x": 0.3625,
+    "y": 0.9177,
+    "z": 0.0041
+   },
+   "depth": 7
+  },
+  {
+   "name": "mixamorig:LeftHand",
+   "parent": "mixamorig:LeftForeArm",
+   "worldPos": {
+    "x": 0.4084,
+    "y": 0.7537,
+    "z": 0.0631
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_042",
+   "parent": "mixamorig:LeftHand",
+   "worldPos": {
+    "x": 0.6635,
+    "y": 0.7537,
+    "z": 0.0631
+   },
+   "depth": 9
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle1",
+   "parent": "mixamorig:LeftHand",
+   "worldPos": {
+    "x": 0.4283,
+    "y": 0.6674,
+    "z": 0.1162
+   },
+   "depth": 9
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle2",
+   "parent": "mixamorig:LeftHandMiddle1",
+   "worldPos": {
+    "x": 0.4283,
+    "y": 0.648,
+    "z": 0.1205
+   },
+   "depth": 10
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle3",
+   "parent": "mixamorig:LeftHandMiddle2",
+   "worldPos": {
+    "x": 0.4283,
+    "y": 0.6285,
+    "z": 0.1248
+   },
+   "depth": 11
+  },
+  {
+   "name": "mixamorig:LeftHandMiddle4",
+   "parent": "mixamorig:LeftHandMiddle3",
+   "worldPos": {
+    "x": 0.4283,
+    "y": 0.6091,
+    "z": 0.1292
+   },
+   "depth": 12
+  },
+  {
+   "name": "mixamorig:RightShoulder",
+   "parent": "mixamorig:Spine2",
+   "worldPos": {
+    "x": -0.0516,
+    "y": 1.1874,
+    "z": 0.0377
+   },
+   "depth": 5
+  },
+  {
+   "name": "mixamorig:RightArm",
+   "parent": "mixamorig:RightShoulder",
+   "worldPos": {
+    "x": -0.2291,
+    "y": 1.1256,
+    "z": -0.0166
+   },
+   "depth": 6
+  },
+  {
+   "name": "mixamorig:RightForeArm",
+   "parent": "mixamorig:RightArm",
+   "worldPos": {
+    "x": -0.3553,
+    "y": 0.9197,
+    "z": 0.0033
+   },
+   "depth": 7
+  },
+  {
+   "name": "mixamorig:RightHand",
+   "parent": "mixamorig:RightForeArm",
+   "worldPos": {
+    "x": -0.4018,
+    "y": 0.7537,
+    "z": 0.0631
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_043",
+   "parent": "mixamorig:RightHand",
+   "worldPos": {
+    "x": -0.6568,
+    "y": 0.7537,
+    "z": 0.0631
+   },
+   "depth": 9
+  },
+  {
+   "name": "mixamorig:RightHandMiddle1",
+   "parent": "mixamorig:RightHand",
+   "worldPos": {
+    "x": -0.4217,
+    "y": 0.6674,
+    "z": 0.1162
+   },
+   "depth": 9
+  },
+  {
+   "name": "mixamorig:RightHandMiddle2",
+   "parent": "mixamorig:RightHandMiddle1",
+   "worldPos": {
+    "x": -0.4195,
+    "y": 0.648,
+    "z": 0.1205
+   },
+   "depth": 10
+  },
+  {
+   "name": "mixamorig:RightHandMiddle3",
+   "parent": "mixamorig:RightHandMiddle2",
+   "worldPos": {
+    "x": -0.4174,
+    "y": 0.6285,
+    "z": 0.1248
+   },
+   "depth": 11
+  },
+  {
+   "name": "mixamorig:RightHandMiddle4",
+   "parent": "mixamorig:RightHandMiddle3",
+   "worldPos": {
+    "x": -0.4152,
+    "y": 0.6091,
+    "z": 0.1292
+   },
+   "depth": 12
+  },
+  {
+   "name": "mixamorig:LeftUpLeg",
+   "parent": "mixamorig:Hips",
+   "worldPos": {
+    "x": 0.0928,
+    "y": 0.5,
+    "z": 0.0069
+   },
+   "depth": 2
+  },
+  {
+   "name": "mixamorig:LeftLeg",
+   "parent": "mixamorig:LeftUpLeg",
+   "worldPos": {
+    "x": 0.2025,
+    "y": 0.2999,
+    "z": 0.0187
+   },
+   "depth": 3
+  },
+  {
+   "name": "mixamorig:LeftFoot",
+   "parent": "mixamorig:LeftLeg",
+   "worldPos": {
+    "x": 0.2025,
+    "y": 0.1056,
+    "z": -0.0174
+   },
+   "depth": 4
+  },
+  {
+   "name": "mixamorig:LeftToeBase",
+   "parent": "mixamorig:LeftFoot",
+   "worldPos": {
+    "x": 0.2375,
+    "y": 0.0306,
+    "z": 0.099
+   },
+   "depth": 5
+  },
+  {
+   "name": "mixamorig:LeftToe_End",
+   "parent": "mixamorig:LeftToeBase",
+   "worldPos": {
+    "x": 0.2961,
+    "y": 0.0485,
+    "z": 0.1148
+   },
+   "depth": 6
+  },
+  {
+   "name": "mixamorig:RightUpLeg",
+   "parent": "mixamorig:Hips",
+   "worldPos": {
+    "x": -0.0962,
+    "y": 0.4976,
+    "z": 0.0068
+   },
+   "depth": 2
+  },
+  {
+   "name": "mixamorig:RightLeg",
+   "parent": "mixamorig:RightUpLeg",
+   "worldPos": {
+    "x": -0.1959,
+    "y": 0.2999,
+    "z": 0.0187
+   },
+   "depth": 3
+  },
+  {
+   "name": "mixamorig:RightFoot",
+   "parent": "mixamorig:RightLeg",
+   "worldPos": {
+    "x": -0.1959,
+    "y": 0.1056,
+    "z": -0.0174
+   },
+   "depth": 4
+  },
+  {
+   "name": "mixamorig:RightToeBase",
+   "parent": "mixamorig:RightFoot",
+   "worldPos": {
+    "x": -0.2269,
+    "y": 0.0265,
+    "z": 0.1196
+   },
+   "depth": 5
+  },
+  {
+   "name": "mixamorig:RightToe_End",
+   "parent": "mixamorig:RightToeBase",
+   "worldPos": {
+    "x": -0.2934,
+    "y": 0.0438,
+    "z": 0.1246
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_003",
+   "parent": "mixamorig:Hips",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.5744,
+    "z": -0.2689
+   },
+   "depth": 2
+  },
+  {
+   "name": "Bone_002",
+   "parent": "Bone_003",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.5877,
+    "z": -0.3088
+   },
+   "depth": 3
+  }
+ ],
+ "bbox": {
+  "min": [
+   -0.5115320682525635,
+   2.8148161579366615e-10,
+   -0.3548129200935364
+  ],
+  "max": [
+   0.5115320086479187,
+   1.7000000476837158,
+   0.3548129200935364
+  ]
+ }
+}

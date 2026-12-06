@@ -1,0 +1,406 @@
+{
+ "bones": [
+  {
+   "name": "Bone_000",
+   "parent": null,
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.7404,
+    "z": -0.3885
+   },
+   "depth": 1
+  },
+  {
+   "name": "Bone_001",
+   "parent": "Bone_000",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.8865,
+    "z": -0.3686
+   },
+   "depth": 2
+  },
+  {
+   "name": "Bone_004",
+   "parent": "Bone_001",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.7869,
+    "z": -0.2822
+   },
+   "depth": 3
+  },
+  {
+   "name": "Bone_003",
+   "parent": "Bone_004",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.8135,
+    "z": -0.1029
+   },
+   "depth": 4
+  },
+  {
+   "name": "Bone_002",
+   "parent": "Bone_003",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.933,
+    "z": -0.0631
+   },
+   "depth": 5
+  },
+  {
+   "name": "Bone_026",
+   "parent": "Bone_002",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.9928,
+    "z": 0.0697
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_025",
+   "parent": "Bone_026",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 1.1654,
+    "z": 0.1361
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_024",
+   "parent": "Bone_025",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 1.3115,
+    "z": 0.2025
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_023",
+   "parent": "Bone_024",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 1.451,
+    "z": 0.2623
+   },
+   "depth": 9
+  },
+  {
+   "name": "Bone_022",
+   "parent": "Bone_023",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 1.5107,
+    "z": 0.3619
+   },
+   "depth": 10
+  },
+  {
+   "name": "Bone_032",
+   "parent": "Bone_002",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.9928,
+    "z": 0.0697
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_031",
+   "parent": "Bone_032",
+   "worldPos": {
+    "x": -0.0896,
+    "y": 0.7869,
+    "z": 0.0232
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_030",
+   "parent": "Bone_031",
+   "worldPos": {
+    "x": -0.083,
+    "y": 0.6275,
+    "z": -0.0033
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_029",
+   "parent": "Bone_030",
+   "worldPos": {
+    "x": -0.0631,
+    "y": 0.4217,
+    "z": -0.01
+   },
+   "depth": 9
+  },
+  {
+   "name": "Bone_028",
+   "parent": "Bone_029",
+   "worldPos": {
+    "x": -0.0631,
+    "y": 0.1428,
+    "z": -0.0232
+   },
+   "depth": 10
+  },
+  {
+   "name": "Bone_027",
+   "parent": "Bone_028",
+   "worldPos": {
+    "x": -0.0697,
+    "y": 0.0564,
+    "z": 0.01
+   },
+   "depth": 11
+  },
+  {
+   "name": "Bone_038",
+   "parent": "Bone_002",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.9928,
+    "z": 0.0697
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_037",
+   "parent": "Bone_038",
+   "worldPos": {
+    "x": 0.0963,
+    "y": 0.7869,
+    "z": 0.0232
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_036",
+   "parent": "Bone_037",
+   "worldPos": {
+    "x": 0.0896,
+    "y": 0.6275,
+    "z": -0.0033
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_035",
+   "parent": "Bone_036",
+   "worldPos": {
+    "x": 0.0697,
+    "y": 0.4217,
+    "z": -0.01
+   },
+   "depth": 9
+  },
+  {
+   "name": "Bone_034",
+   "parent": "Bone_035",
+   "worldPos": {
+    "x": 0.0697,
+    "y": 0.1428,
+    "z": -0.0232
+   },
+   "depth": 10
+  },
+  {
+   "name": "Bone_033",
+   "parent": "Bone_034",
+   "worldPos": {
+    "x": 0.0764,
+    "y": 0.0498,
+    "z": 0.01
+   },
+   "depth": 11
+  },
+  {
+   "name": "Bone_009",
+   "parent": "Bone_001",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.8334,
+    "z": -0.4416
+   },
+   "depth": 3
+  },
+  {
+   "name": "Bone_008",
+   "parent": "Bone_009",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.7604,
+    "z": -0.4881
+   },
+   "depth": 4
+  },
+  {
+   "name": "Bone_007",
+   "parent": "Bone_008",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.6475,
+    "z": -0.5014
+   },
+   "depth": 5
+  },
+  {
+   "name": "Bone_006",
+   "parent": "Bone_007",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.5213,
+    "z": -0.5014
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_005",
+   "parent": "Bone_006",
+   "worldPos": {
+    "x": 0.0033,
+    "y": 0.3951,
+    "z": -0.5213
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_015",
+   "parent": "Bone_001",
+   "worldPos": {
+    "x": -0.0033,
+    "y": 0.7404,
+    "z": -0.3885
+   },
+   "depth": 3
+  },
+  {
+   "name": "Bone_014",
+   "parent": "Bone_015",
+   "worldPos": {
+    "x": -0.0764,
+    "y": 0.7404,
+    "z": -0.3354
+   },
+   "depth": 4
+  },
+  {
+   "name": "Bone_013",
+   "parent": "Bone_014",
+   "worldPos": {
+    "x": -0.0764,
+    "y": 0.5678,
+    "z": -0.3619
+   },
+   "depth": 5
+  },
+  {
+   "name": "Bone_012",
+   "parent": "Bone_013",
+   "worldPos": {
+    "x": -0.0631,
+    "y": 0.4018,
+    "z": -0.435
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_011",
+   "parent": "Bone_012",
+   "worldPos": {
+    "x": -0.0697,
+    "y": 0.1229,
+    "z": -0.435
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_010",
+   "parent": "Bone_011",
+   "worldPos": {
+    "x": -0.0764,
+    "y": 0.0432,
+    "z": -0.4018
+   },
+   "depth": 8
+  },
+  {
+   "name": "Bone_021",
+   "parent": "Bone_001",
+   "worldPos": {
+    "x": 0.01,
+    "y": 0.7404,
+    "z": -0.3885
+   },
+   "depth": 3
+  },
+  {
+   "name": "Bone_020",
+   "parent": "Bone_021",
+   "worldPos": {
+    "x": 0.083,
+    "y": 0.7404,
+    "z": -0.3354
+   },
+   "depth": 4
+  },
+  {
+   "name": "Bone_019",
+   "parent": "Bone_020",
+   "worldPos": {
+    "x": 0.083,
+    "y": 0.5678,
+    "z": -0.3619
+   },
+   "depth": 5
+  },
+  {
+   "name": "Bone_018",
+   "parent": "Bone_019",
+   "worldPos": {
+    "x": 0.0697,
+    "y": 0.4018,
+    "z": -0.435
+   },
+   "depth": 6
+  },
+  {
+   "name": "Bone_017",
+   "parent": "Bone_018",
+   "worldPos": {
+    "x": 0.0764,
+    "y": 0.1229,
+    "z": -0.435
+   },
+   "depth": 7
+  },
+  {
+   "name": "Bone_016",
+   "parent": "Bone_017",
+   "worldPos": {
+    "x": 0.083,
+    "y": 0.0432,
+    "z": -0.4018
+   },
+   "depth": 8
+  }
+ ],
+ "bbox": {
+  "min": [
+   -0.1902732104063034,
+   -4.290931343575721e-08,
+   -0.5606170296669006
+  ],
+  "max": [
+   0.1902732104063034,
+   1.7000000476837158,
+   0.5606169700622559
+  ]
+ }
+}
