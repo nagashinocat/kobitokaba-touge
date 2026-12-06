@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';
+// 公開先が .glb を配れないときは、base64 にした .json で配る（VITE_MODEL_EXT=json）
+const EXT = import.meta.env?.VITE_MODEL_EXT ?? 'glb';
 export const MODEL_INFO = {
-  kobitokaba: { url: `${BASE}assets/models/kobitokaba.glb`, height: 0.9, eyeColor: 0xfff1d6, body: 0x6b5a5e, eyeAt: { x: 0.2, y: 1.12, z: 0.98 } },
-  rhino: { url: `${BASE}assets/models/rhino.glb`, height: 1.8, eyeColor: 0xff2a2a, body: 0x7d7f84, eyeAt: { x: 0.24, y: 1.2, z: 1.02 } },
-  giraffe: { url: `${BASE}assets/models/giraffe.glb`, height: 4.5, eyeColor: 0x5dff7a, body: 0xd9a548, eyeAt: { x: 0.06, y: 1.6, z: 0.4 } },
-  gorilla: { url: `${BASE}assets/models/gorilla.glb`, height: 1.6, eyeColor: 0xb86bff, body: 0x2c2c30, eyeAt: { x: 0.07, y: 1.36, z: 0.76 } },
-  panda: { url: `${BASE}assets/models/panda.glb`, height: 1.5, eyeColor: 0xffffff, body: 0xeeeeee, eyeAt: { x: 0.1, y: 1.42, z: 0.24 } },
-  kaba: { url: `${BASE}assets/models/kaba.glb`, height: 1.6, eyeColor: 0xffc53a, body: 0x8a6f72, eyeAt: { x: 0.2, y: 1.36, z: 1.33 } },
+  kobitokaba: { url: `${BASE}assets/models/kobitokaba.${EXT}`, height: 0.9, eyeColor: 0xfff1d6, body: 0x6b5a5e, eyeAt: { x: 0.2, y: 1.12, z: 0.98 } },
+  rhino: { url: `${BASE}assets/models/rhino.${EXT}`, height: 1.8, eyeColor: 0xff2a2a, body: 0x7d7f84, eyeAt: { x: 0.24, y: 1.2, z: 1.02 } },
+  giraffe: { url: `${BASE}assets/models/giraffe.${EXT}`, height: 4.5, eyeColor: 0x5dff7a, body: 0xd9a548, eyeAt: { x: 0.06, y: 1.6, z: 0.4 } },
+  gorilla: { url: `${BASE}assets/models/gorilla.${EXT}`, height: 1.6, eyeColor: 0xb86bff, body: 0x2c2c30, eyeAt: { x: 0.07, y: 1.36, z: 0.76 } },
+  panda: { url: `${BASE}assets/models/panda.${EXT}`, height: 1.5, eyeColor: 0xffffff, body: 0xeeeeee, eyeAt: { x: 0.1, y: 1.42, z: 0.24 } },
+  kaba: { url: `${BASE}assets/models/kaba.${EXT}`, height: 1.6, eyeColor: 0xffc53a, body: 0x8a6f72, eyeAt: { x: 0.2, y: 1.36, z: 1.33 } },
 };
 const SOURCE_HEIGHT = 1.7; // Meshy の書き出しは高さ 1.7 にそろっている
 
@@ -122,7 +124,16 @@ function fallbackAnimal(name) {
 export async function loadAnimal(name, loader = new GLTFLoader()) {
   const info = MODEL_INFO[name];
   try {
-    const gltf = await loader.loadAsync(info.url);
+    let gltf;
+    if (info.url.endsWith('.json')) {
+      const res = await fetch(info.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { glb } = await res.json();
+      const bin = Uint8Array.from(atob(glb), (c) => c.charCodeAt(0));
+      gltf = await loader.parseAsync(bin.buffer, '');
+    } else {
+      gltf = await loader.loadAsync(info.url);
+    }
     const model = gltf.scene;
     let skinned = null;
     model.traverse((o) => {

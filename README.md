@@ -26,3 +26,11 @@ npm run build    # dist/ に書き出し
 ## 公開
 
 `main` に push すると GitHub Actions が GitHub Pages に公開する（リポジトリ設定の Pages を「GitHub Actions」にしておく）。
+
+## .glb を配れない場所に置くとき
+
+```bash
+VITE_MODEL_EXT=json npx vite build --base=./ && node tools/pack-models.mjs
+```
+
+モデルを base64 の .json にして配る（claude.ai のアーティファクトはこの形で公開している）。
