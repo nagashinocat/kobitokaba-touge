@@ -35,11 +35,33 @@ const css = `
   filter:drop-shadow(0 2px 0 #2a0a00)}
 #ui .sub{font-size:15px;opacity:.85;line-height:1.7}
 #ui .big{font-size:30px;font-weight:900}
-#ui button{pointer-events:auto;font:inherit;font-size:20px;font-weight:800;padding:14px 34px;border-radius:999px;border:0;
-  background:#ffd36b;color:#1a1206;box-shadow:0 4px 0 #b77a1a}
+/* テクノっぽいボタン: 斜めに切った形、ネオンの縁、走る光のすじ */
+#ui button{pointer-events:auto;position:relative;overflow:hidden;font:inherit;font-size:19px;font-weight:900;font-style:italic;letter-spacing:.12em;
+  padding:13px 40px;border:0;border-radius:0;color:#eafcff;background:linear-gradient(100deg,rgba(0,40,70,.85),rgba(40,0,70,.85));
+  clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%);
+  box-shadow:inset 0 0 0 2px rgba(0,240,255,.7),0 0 18px rgba(0,240,255,.35);text-shadow:0 0 8px rgba(0,240,255,.8);min-width:min(70vw,260px)}
+#ui button::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.55) 45%,transparent 60%);
+  transform:translateX(-120%);animation:sheen 2.2s cubic-bezier(.6,0,.2,1) infinite}
+#ui button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#00f0ff,#ff2bd6)}
+#ui button:active{transform:scale(.97)}
+@keyframes sheen{0%{transform:translateX(-120%)}60%,100%{transform:translateX(120%)}}
+#ui .logo{position:relative;font-size:clamp(46px,15vw,72px);font-weight:900;font-style:italic;letter-spacing:.02em;line-height:1;color:#f4fdff;
+  transform:skewX(-10deg);text-shadow:0 0 6px #fff,0 0 16px rgba(0,240,255,.95),0 0 34px rgba(0,240,255,.6),4px 4px 0 #ff2bd6,7px 7px 0 rgba(40,0,70,.9)}
+/* スピードの残像（文字の後ろに流れる色の線） */
+#ui .logo::before{content:attr(data-text);position:absolute;left:0;top:0;z-index:-1;color:transparent;-webkit-text-stroke:2px rgba(255,43,214,.55);
+  transform:translateX(-14px);animation:trail .9s linear infinite}
+#ui .logo::after{content:"";position:absolute;left:-30vw;right:-30vw;top:50%;height:2px;z-index:-1;
+  background:repeating-linear-gradient(90deg,rgba(0,240,255,.8) 0 40px,transparent 40px 90px);animation:dash .6s linear infinite}
+@keyframes trail{0%{transform:translateX(-6px);opacity:.9}100%{transform:translateX(-26px);opacity:0}}
+@keyframes dash{to{background-position:-90px 0}}
+#ui .tagline{font-size:15px;font-weight:700;letter-spacing:.3em;color:#bff6ff;text-shadow:0 0 8px rgba(0,240,255,.8);margin-bottom:18px}
+#ui .center.titlemode{background:radial-gradient(ellipse at center,rgba(5,7,13,0) 30%,rgba(5,7,13,.55) 100%);justify-content:flex-end;
+  padding-bottom:max(48px,env(safe-area-inset-bottom))}
+#ui .center.titlemode .logo{position:absolute;top:22%;left:50%;transform:translate(-50%,-50%) skewX(-10deg);white-space:nowrap}
+#ui .center.titlemode .tagline{position:absolute;top:calc(22% + 52px);left:0;right:0}
+@media (prefers-reduced-motion:reduce){#ui button::before,#ui .logo::before,#ui .logo::after{animation:none}}
 #ui .select{gap:10px;justify-content:flex-start;padding-top:max(40px,env(safe-area-inset-top));overflow-y:auto}
-#ui .select .item{pointer-events:auto;width:min(86vw,360px);text-align:left;padding:12px 16px;border-radius:14px;border:0;
-  background:rgba(255,255,255,.08);color:#fff;box-shadow:none;font-size:18px;font-weight:800}
+#ui .select .item{pointer-events:auto;width:min(86vw,360px);text-align:left;padding:12px 22px;font-size:18px;font-weight:900;letter-spacing:.06em}
 #ui .select .item small{display:block;font-size:13px;font-weight:500;opacity:.75;margin-top:2px}
 #ui .select .item.locked{opacity:.35}
 #ui .select .item.cleared{border:1px solid rgba(255,211,107,.6)}
@@ -182,10 +204,10 @@ export function createHud(root) {
       trickTimer = setTimeout(() => el.classList.remove('show'), 700);
     },
     /** 真ん中に画面を出す。buttons: [{label, onClick}] */
-    show(html, buttons = []) {
+    show(html, buttons = [], cls = '') {
       overlay?.remove();
       overlay = document.createElement('div');
-      overlay.className = 'center';
+      overlay.className = `center ${cls}`;
       overlay.innerHTML = html;
       for (const b of buttons) {
         const el = document.createElement('button');

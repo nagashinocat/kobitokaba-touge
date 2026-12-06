@@ -126,12 +126,16 @@ export function buildRoadMesh(course, { foliage = 'cedar', dips = [] } = {}) {
   group.add(posts);
 
   // 杉林（道のすぐ外から奥まで、すきまなく）
-  group.add(buildForest(course, foliage, dips));
+  const forest = buildForest(course, foliage, dips);
+  forest.userData.forest = true;
+  group.add(forest);
 
   // ヘアピンの赤い滑り止め舗装と白いゼブラ、矢印板
   for (const r of hairpinRanges(course)) {
     group.add(new THREE.Mesh(ribbon(course, half - gw, -(half - gw), 0.015, 0.015, 8, r.s0, r.s1), redPaintMaterial()));
-    group.add(chevrons(course, r));
+    const ch = chevrons(course, r);
+    ch.userData.forest = true;
+    group.add(ch);
   }
 
   // カーブミラーと「落石注意」の看板
@@ -145,6 +149,7 @@ export function buildRoadMesh(course, { foliage = 'cedar', dips = [] } = {}) {
   for (let s = 120; s < course.length; s += 380) {
     props.add(makeRockSign(course, s, (half + 1.0) * (s % 760 < 380 ? 1 : -1)));
   }
+  props.userData.forest = true; // タイトルでは林と一緒に隠す
   group.add(props);
   return group;
 }

@@ -20,6 +20,7 @@ import { disposeGroup } from './view/dispose.js';
 import { loadProgress, saveCleared, isUnlocked, loadFlag, saveFlag } from './progress.js';
 import { HOWTO_PAGES } from './ui/howto.js';
 import { chimeTick } from './ui/chime.js';
+import { createTitleScene } from './view/titleScene.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
@@ -85,10 +86,24 @@ async function start() {
   scene.add(player.root);
   const rivals = new Map(); // 読み込み済みのヌシ
 
+  // タイトル: 箱根のヘアピンで6匹がドリフトしている場面（ヌシのモデルはここで先に読み込んで使い回す）
+  const titleBuilt = buildWorld(COURSES[0]);
+  scene.add(titleBuilt.group);
+  const title = createTitleScene(titleBuilt.course, camera, titleBuilt.group);
+  title.add('kobitokaba', player);
+  for (const c of COURSES) {
+    loadAnimal(c.rival).then((v) => {
+      attachEyes(v, MODEL_INFO[c.rival].eyeColor);
+      rivals.set(c.rival, v);
+      if (game.title) { scene.add(v.root); title.add(c.rival, v); }
+    }).catch(() => {});
+  }
+
   const game = {
     def: null, course: null, world: null, hud, controls, player, rival: null, battle: createBattle(),
     st: null, rv: null, paused: false, phase: 'title', countdown: 0, input: null,
     progress: loadProgress(storage),
+    title: { built: titleBuilt, scene: title },
   };
   window.__game = game; // デバッグ用
   const ids = COURSES.map((c) => c.id);
@@ -132,12 +147,20 @@ async function start() {
     hud.setControlsVisible(false);
     hud.show('<div class="sub">峠へ向かっています…</div>');
     game.course = null; // 準備ができるまで描かない
+    // タイトルの場面を片付ける（箱根なら道や林をそのまま使う）
+    let reuse = null;
+    if (game.title) {
+      game.title.scene.leave();
+      if (def === COURSES[0]) reuse = game.title.built;
+      else disposeGroup(game.title.built.group);
+      game.title = null;
+    }
     if (game.world) { disposeGroup(game.world); game.world = null; game.def = null; }
     if (game.rival) game.rival.root.removeFromParent();
     await new Promise((r) => setTimeout(r, 30)); // 文字を先に出す
     let built;
     try {
-      built = buildWorld(def);
+      built = reuse ?? buildWorld(def);
       if (!rivals.has(def.rival)) {
         const v = await loadAnimal(def.rival);
         attachEyes(v, MODEL_INFO[def.rival].eyeColor);
@@ -153,7 +176,8 @@ async function start() {
       return;
     }
     const { course, group, backdrop } = built;
-    scene.add(group);
+    if (!group.parent) scene.add(group);
+    scene.add(player.root);
     game.def = def; game.world = group; game.backdrop = backdrop;
     game.rivalColor = '#' + new THREE.Color(MODEL_INFO[def.rival].eyeColor).getHexString();
     game.rival = rivals.get(def.rival);
@@ -188,10 +212,10 @@ async function start() {
   const showTitle = () => {
     game.phase = 'title';
     hud.setControlsVisible(false);
-    hud.show(`<div class="title">頭文字動物</div><div class="sub">コビトカバ、峠を攻める。</div>`, [
+    hud.show(`<div class="logo" data-text="頭文字動物">頭文字動物</div><div class="tagline">コビトカバ、峠を攻める。</div>`, [
       { label: 'はじめる', onClick: showSelect },
       { label: 'あそびかた', onClick: () => hud.showHowto(HOWTO_PAGES, showTitle, 'もどる') },
-    ]);
+    ], 'titlemode');
   };
   const showSelect = () => {
     game.onFirstTap();
@@ -287,6 +311,11 @@ async function start() {
         : game.phase === 'count' ? 0.4 : game.phase === 'result' ? 0.25 : 0.3;
       audio.setIntensity(lv);
       hud.setStick(game.phase === 'running' || game.phase === 'count' ? controls.stick() : null, controls.radius());
+    } else if (game.title) {
+      audio.setIntensity(0.3);
+      game.title.scene.update(now / 1000);
+      game.title.built.backdrop.position.x = camera.position.x;
+      game.title.built.backdrop.position.z = camera.position.z;
     } else {
       audio.setIntensity(0.2);
       camera.position.set(0, 3, 10); camera.lookAt(0, 0, 0);
