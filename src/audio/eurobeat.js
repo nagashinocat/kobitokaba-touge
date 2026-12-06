@@ -9,29 +9,28 @@ export const loopSeconds = (bars, bpm = BPM) => bars * 4 * 60 / bpm;
 // guitar: half 後半だけ刻む / always ずっと刻む。brassEvery: 何小節ごとにブラスのキメ。bass: oct 8分オクターブ / run 16分で走る
 export const SONGS = {
   // 箱根七曲り×サイ: A マイナー Am F G Em | Am F G E
-  hakone: { bpm: 155, seed: 7, piano: 'stab', guitar: 'half', brassEvery: 4, bass: 'oct',
+  hakone: { key: 57, bpm: 155, seed: 7, piano: 'stab', guitar: 'half', brassEvery: 4, bass: 'oct',
     chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59], [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]] },
   // 赤城山×キリン: 高速コーナー向けの速い D マイナー Dm Bb C A
-  akagi: { bpm: 160, seed: 21, piano: 'off', guitar: 'half', brassEvery: 4, bass: 'oct',
+  akagi: { key: 50, bpm: 160, seed: 21, piano: 'off', guitar: 'half', brassEvery: 4, bass: 'oct',
     chords: [[50, 53, 57], [58, 62, 65], [48, 52, 55], [57, 61, 64], [50, 53, 57], [58, 62, 65], [48, 52, 55], [57, 61, 64]] },
   // いろは坂×ゴリラ: 重く力強い E マイナー Em C D B、ギターずっと、ベースが走る
-  irohazaka: { bpm: 148, seed: 33, piano: 'stab', guitar: 'always', brassEvery: 2, bass: 'run',
+  irohazaka: { key: 52, bpm: 148, seed: 33, piano: 'stab', guitar: 'always', brassEvery: 2, bass: 'run',
     chords: [[52, 55, 59], [48, 52, 55], [50, 54, 57], [47, 51, 54], [52, 55, 59], [48, 52, 55], [50, 54, 57], [47, 51, 54]] },
   // 碓氷峠×パンダ: せつない C マイナー Cm Ab Bb Gm | Cm Ab Bb G、ピアノの分散和音
-  usui: { bpm: 152, seed: 48, piano: 'arp', guitar: 'half', brassEvery: 4, bass: 'oct',
+  usui: { key: 48, bpm: 152, seed: 48, piano: 'arp', guitar: 'half', brassEvery: 4, bass: 'oct',
     chords: [[48, 51, 55], [56, 60, 63], [58, 62, 65], [55, 58, 62], [48, 51, 55], [56, 60, 63], [58, 62, 65], [55, 59, 62]] },
   // 榛名山×カバ: 最終決戦の B マイナー Bm G A F#、ブラスとヒットが多い
-  haruna: { bpm: 162, seed: 64, piano: 'stab', guitar: 'always', brassEvery: 2, bass: 'run', hitEvery: 2,
+  haruna: { key: 59, bpm: 162, seed: 64, piano: 'stab', guitar: 'always', brassEvery: 2, bass: 'run', hitEvery: 2,
     chords: [[59, 62, 66], [55, 59, 62], [57, 61, 64], [54, 57, 61], [59, 62, 66], [55, 59, 62], [57, 61, 64], [54, 58, 61]] },
 };
-const SCALE = [0, 2, 3, 5, 7, 8, 10, 11];
 
 // サンプルを持つ楽器: フォルダ、収録範囲（3半音おき）、音量、余韻
 export const SAMPLED = {
   bass: { folder: 'synth_bass_1', lo: 24, hi: 51, gain: 0.9, release: 0.05 },
   guitar: { folder: 'electric_guitar_muted', lo: 40, hi: 64, gain: 0.55, release: 0.04 },
   piano: { folder: 'acoustic_grand_piano', lo: 48, hi: 84, gain: 0.5, release: 0.25 },
-  strings: { folder: 'string_ensemble_1', lo: 45, hi: 81, gain: 0.3, release: 0.6 },
+  strings: { folder: 'string_ensemble_1', lo: 45, hi: 81, gain: 0.3, release: 0.25 },
   brass: { folder: 'synth_brass_1', lo: 48, hi: 84, gain: 0.6, release: 0.12 },
   lead: { folder: 'lead_2_sawtooth', lo: 57, hi: 93, gain: 0.42, release: 0.1 },
   hit: { folder: 'orchestra_hit', lo: 48, hi: 72, gain: 0.5, release: 0.3 },
@@ -64,8 +63,31 @@ function rng(seed) {
 }
 
 /** 純粋関数。{t 秒, note MIDI, dur 秒, inst, vel?} の並びを返す */
+// 自然的短音階。V がメジャーのときは、その音（導音）に入れかえる
+const MINOR = [0, 2, 3, 5, 7, 8, 10];
+// 小節ごとのメロディの高さ（主音からの半音）。後半ほど上がる
+const CLIMB = [0, 0, 2, -2, 3, 5, 7, 9];
+const pc = (n) => ((n % 12) + 12) % 12;
+
+/** そのコードの上で鳴らしてよいリードの音（コードと半音でぶつかる音は入れない） */
+export function leadTones(key, chord) {
+  const cpc = chord.map(pc);
+  let scale = MINOR.map((i) => pc(key + i));
+  for (const c of cpc) if (!scale.includes(c)) scale = scale.filter((x) => pc(x - c) !== 11 && pc(x - c) !== 1).concat(c);
+  const ok = scale.filter((x) => cpc.includes(x) || cpc.every((c) => pc(x - c) !== 1 && pc(x - c) !== 11));
+  const out = [];
+  for (let n = 55; n <= 93; n++) if (ok.includes(pc(n))) out.push(n);
+  return out;
+}
+/** リードの高さ: base は 66 以上で一番低い主音、peak はその1オクターブ上 */
+export function leadRange(key) {
+  let base = key; while (base < 66) base += 12;
+  return { base, peak: base + 12 };
+}
+
 export function buildPattern(bars, seed, song = SONGS.hakone) {
   const out = [];
+  const lead = leadRange(song.key);
   const r = rng(seed);
   const BEAT = 60 / song.bpm;
   const CHORDS = song.chords;
@@ -102,17 +124,31 @@ export function buildPattern(bars, seed, song = SONGS.hakone) {
     if (bar % (song.hitEvery ?? 4) === 0) out.push({ t: t0, note: chord[0] + 12, dur: 0.6, inst: 'hit' });
     // ギター: 後半（または、ずっと）16分の刻み
     if (half || song.guitar === 'always') for (let i = 0; i < 16; i++) out.push({ t: t0 + i * s16, note: chord[0] - 12, dur: s16 * 0.8, inst: 'guitar', vel: i % 4 === 0 ? 1 : 0.7 });
-    // リード: 型をなぞりつつ、コードの音から音階で上下
-    let deg = 0;
-    for (let i = 0; i < 16; i++) {
+    // リード: 調の音だけで、強い拍はコードの音。8小節かけて上がっていき、最後の小節で一番上まで駆け上がる
+    const tones = leadTones(song.key, chord);
+    if (bar === bars - 1) {
+      // 駆け上がり: 16分でコードと調の音を上へ。最後はコードの一番高い音で、次の頭の一番上の主音へつながる
+      const run = tones.filter((n) => n >= lead.peak - 12 && n < lead.peak);
+      const topChord = Math.max(...run.filter((n) => chord.some((c) => (n - c) % 12 === 0)));
+      const up = run.filter((n) => n <= topChord);
+      for (let i = 0; i < 16; i++) {
+        const n = i === 15 ? topChord : up[Math.min(up.length - 1, Math.floor(i * up.length / 15))];
+        out.push({ t: t0 + i * s16, note: n, dur: s16 * (i === 15 ? 2 : 0.95), inst: 'lead', vel: i % 4 === 0 ? 1 : 0.8 });
+      }
+      continue;
+    }
+    const center = lead.base + CLIMB[bar % CLIMB.length];
+    let off = 0;
+    // 曲の頭は、駆け上がった先の一番上の主音から
+    if (bar === 0) out.push({ t: t0, note: lead.peak, dur: s16 * 3.8, inst: 'lead' });
+    for (let i = bar === 0 ? 4 : 0; i < 16; i++) {
       const m = motif[(bar % 2) * 16 + i];
       if (!m) continue;
-      const vary = bar >= 4 && r() < 0.25 ? (r() < 0.5 ? 1 : -1) : 0;
-      deg = Math.max(-3, Math.min(9, deg + m.step + vary));
-      const root = chord[0] + 12;
-      const oct = Math.floor(deg / SCALE.length);
-      const note = root + oct * 12 + SCALE[((deg % SCALE.length) + SCALE.length) % SCALE.length];
-      out.push({ t: t0 + i * s16, note, dur: s16 * m.len * 0.95, inst: 'lead' });
+      off = Math.max(-5, Math.min(5, off + m.step * 2));
+      const want = center + off;
+      const pool = i % 4 === 0 ? tones.filter((n) => chord.some((c) => (n - c) % 12 === 0)) : tones;
+      const note = pool.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a));
+      out.push({ t: t0 + i * s16, note: Math.min(note, lead.peak), dur: s16 * m.len * 0.95, inst: 'lead' });
     }
   }
   return out.sort((a, b) => a.t - b.t);
