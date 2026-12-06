@@ -29,6 +29,20 @@ export function sampleFor(inst, note) {
   return { folder: s.folder, note: m, rate: 2 ** ((note - m) / 12) };
 }
 
+// 盛り上がり（0〜1）ごとに鳴らす楽器。小節の頭で切り替わるので、曲として自然に厚くなる
+const LAYERS = [
+  [0, ['strings', 'chat']],
+  [0.2, ['kick', 'bass']],
+  [0.4, ['piano', 'snare', 'clap', 'ohat']],
+  [0.6, ['lead']],
+  [0.8, ['brass', 'guitar', 'hit', 'crash']],
+];
+export function layersFor(level) {
+  const set = new Set();
+  for (const [lv, insts] of LAYERS) if (level >= lv) for (const i of insts) set.add(i);
+  return set;
+}
+
 function rng(seed) {
   let x = (seed * 2654435761) >>> 0 || 1;
   return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
@@ -91,6 +105,8 @@ const BASE = import.meta.env?.BASE_URL ?? '/';
 export function createAudio(opts = {}) {
   let ac = null, master = null, bgmGain = null, noiseBuf = null, delay = null, reverb = null;
   let timer = null, loopStart = 0, nextIdx = 0, loopN = 0;
+  let level = 0.3, barLayers = layersFor(level), lastBar = -1;
+  const BAR = 4 * BEAT;
   const pattern = buildPattern(8, 7);
   const L = loopSeconds(8);
   const samples = new Map(); // "folder/note" → AudioBuffer
@@ -209,7 +225,10 @@ export function createAudio(opts = {}) {
       const e = pattern[nextIdx];
       const t = loopStart + loopN * L + e.t;
       if (t > ahead) break;
-      if (t >= ac.currentTime - 0.01) play(e, t);
+      // 小節が変わったら、そのときの盛り上がりで鳴らす楽器を決め直す
+      const bar = Math.floor((t - loopStart) / BAR + 1e-6);
+      if (bar !== lastBar) { lastBar = bar; barLayers = layersFor(level); }
+      if (t >= ac.currentTime - 0.01 && barLayers.has(e.inst)) play(e, t);
       nextIdx++;
     }
   }
@@ -230,21 +249,26 @@ export function createAudio(opts = {}) {
       try { init(); if (ac && ac.state !== 'running' && !opts.context) await ac.resume(); loadSamples(); } catch (e) { console.warn('audio unlock failed', e); }
     },
     /** 試聴用: サンプルの読み込みを待って、seconds 秒ぶんを先に全部予約する */
-    async scheduleAll(seconds) {
+    async scheduleAll(seconds, levelAt = () => 1) {
       init(); await loadSamples();
       loopStart = 0.05;
-      for (let n = 0; n * L < seconds; n++) for (const e of pattern) if (n * L + e.t < seconds) play(e, loopStart + n * L + e.t);
+      for (let n = 0; n * L < seconds; n++) for (const e of pattern) {
+        const t = n * L + e.t;
+        if (t < seconds && layersFor(levelAt(Math.floor(t / BAR + 1e-6))).has(e.inst)) play(e, loopStart + t);
+      }
     },
     /** iPhone のロック・着信のあとは interrupted になる。次のタップで unlock し直す */
     needsUnlock() { return !ac || ac.state !== 'running'; },
     startBgm() {
       if (!ac || timer) return;
-      loopStart = ac.currentTime + 0.1; nextIdx = 0; loopN = 0;
+      loopStart = ac.currentTime + 0.1; nextIdx = 0; loopN = 0; lastBar = -1;
       bgmGain.gain.cancelScheduledValues(ac.currentTime);
       bgmGain.gain.setValueAtTime(0.55, ac.currentTime);
       timer = setInterval(schedule, 25);
       schedule();
     },
+    /** 盛り上がり 0〜1（次の小節から反映） */
+    setIntensity(v) { level = Math.max(0, Math.min(1, v)); },
     stopBgm() {
       if (!ac || !timer) return;
       clearInterval(timer); timer = null;

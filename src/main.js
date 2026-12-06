@@ -280,8 +280,14 @@ async function start() {
       const pp = course.toWorld(game.st.s, game.st.lat), rp = course.toWorld(game.rv.s, game.rv.lat);
       hud.updateMinimap([{ x: rp.x, z: rp.z, color: game.rivalColor }, { x: pp.x, z: pp.z, color: '#fff1d6', r: 9 }]);
       hud.setSpeed(game.st.speed * 3.6);
+      // BGM の盛り上がり: スタート前は控えめ、ゴールに近づくほど楽器が増える。延長戦は最初から全開
+      const prog = Math.max(game.st.s, game.rv.s) / course.length;
+      const lv = game.phase === 'running' ? (game.battle.set > 1 ? 1 : 0.45 + 0.55 * prog)
+        : game.phase === 'count' ? 0.4 : game.phase === 'result' ? 0.25 : 0.3;
+      audio.setIntensity(lv);
       hud.setStick(game.phase === 'running' || game.phase === 'count' ? controls.stick() : null, controls.radius());
     } else {
+      audio.setIntensity(0.2);
       camera.position.set(0, 3, 10); camera.lookAt(0, 0, 0);
     }
     // カメラのすぐ前にヌシがいるとき（真後ろに迫られたとき）は、本画面ではヌシを隠す（ミラーには映す）

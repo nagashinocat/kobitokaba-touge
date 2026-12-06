@@ -46,3 +46,21 @@ test('全部のイベントがループに収まり、楽器の音はサンプ�
     }
   }
 });
+
+import { layersFor } from '../src/audio/eurobeat.js';
+test('盛り上がり: 低いときはストリングスとハイハットだけ、上がるほど楽器が増え、最高でぜんぶ鳴る', () => {
+  const all = ['strings', 'chat', 'kick', 'bass', 'piano', 'snare', 'clap', 'ohat', 'lead', 'brass', 'guitar', 'hit', 'crash'];
+  const low = layersFor(0);
+  expect(low.has('strings')).toBe(true);
+  expect(low.has('kick')).toBe(false);
+  expect(low.has('brass')).toBe(false);
+  let prev = 0;
+  for (const lv of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+    const n = layersFor(lv).size;
+    expect(n).toBeGreaterThanOrEqual(prev); // 上がると減らない
+    prev = n;
+  }
+  for (const i of all) expect(layersFor(1).has(i)).toBe(true);
+  expect(layersFor(0.5).has('lead')).toBe(false);
+  expect(layersFor(0.65).has('lead')).toBe(true);
+});
