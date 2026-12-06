@@ -19,6 +19,7 @@ import { COURSES } from './courses.js';
 import { disposeGroup } from './view/dispose.js';
 import { loadProgress, saveCleared, isUnlocked, loadFlag, saveFlag } from './progress.js';
 import { HOWTO_PAGES } from './ui/howto.js';
+import { chimeTick } from './ui/chime.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
@@ -346,6 +347,10 @@ async function start() {
     game.input = input;
     hud.setBrace(input.brace);
     game.st = stepRunner(game.st, input, course, dt);
+    // 100km/h を超えたらキンコン
+    const ch = chimeTick(game.st.speed * 3.6, game.chime, t);
+    game.chime = ch.next;
+    if (ch.ring) audio.sfx('kinkon');
     game.rv = stepRunner(game.rv, rivalInput(game.rv, course, game.def.skill, game.def.abilities), course, dt);
     [game.st, game.rv] = resolveContact(game.st, game.rv, course.width / 2);
     if (game.st.mode !== prevMode && (game.st.mode === 'drift' || game.st.mode === 'mizo')) { game.onTrick(game.st.mode); hud.trick(game.st.mode); }

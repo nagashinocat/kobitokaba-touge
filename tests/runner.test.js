@@ -125,3 +125,10 @@ test('アナログのスティック: 半分倒すと、いっぱいに倒すよ
   expect(half.yaw).toBeGreaterThan(0);
   expect(full.yaw).toBeGreaterThan(half.yaw * 1.5);
 });
+
+test('ドリフトするには遅いときに曲がりながら踏ん張ると、ブレーキになる（加速しない）', () => {
+  const st0 = { ...createRunner('kobitokaba', 0, 0), speed: 8 };
+  const st = run(st0, { steer: 1, brace: true, tap: false }, straight, 0.3);
+  expect(st.mode).toBe('run');
+  expect(st.speed).toBeLessThan(8);
+});

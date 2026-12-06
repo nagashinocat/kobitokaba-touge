@@ -105,7 +105,7 @@ export function createHud(root) {
       const v = Math.round(kmh);
       if (v === lastKmh) return;
       lastKmh = v;
-      const W = sp.width, c = W / 2, R = W * 0.44, max = 100;
+      const W = sp.width, c = W / 2, R = W * 0.44, max = 140;
       const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
       spx.clearRect(0, 0, W, W);
       spx.beginPath(); spx.arc(c, c, R + 6, 0, 7); spx.fillStyle = 'rgba(5,8,18,.6)'; spx.fill();
@@ -113,7 +113,11 @@ export function createHud(root) {
       spx.beginPath(); spx.arc(c, c, R - 8, a0, a1); spx.strokeStyle = 'rgba(255,255,255,.15)'; spx.stroke();
       const frac = Math.min(1, kmh / max);
       spx.beginPath(); spx.arc(c, c, R - 8, a0, a0 + (a1 - a0) * frac);
-      spx.strokeStyle = frac > 0.8 ? '#ff6a3a' : '#ffd36b'; spx.stroke();
+      spx.strokeStyle = kmh >= 100 ? '#ff6a3a' : '#ffd36b'; spx.stroke();
+      // 100km/h から上は赤い帯
+      spx.lineWidth = 4;
+      spx.beginPath(); spx.arc(c, c, R + 1, a0 + (a1 - a0) * (100 / max), a1); spx.strokeStyle = 'rgba(255,70,50,.7)'; spx.stroke();
+      spx.lineWidth = 10;
       spx.fillStyle = 'rgba(255,255,255,.8)'; spx.font = '600 18px system-ui'; spx.textAlign = 'center'; spx.textBaseline = 'middle';
       for (let t = 0; t <= max; t += 20) {
         const a = a0 + (a1 - a0) * (t / max);

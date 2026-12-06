@@ -12,9 +12,9 @@ export const COURSES = [
     intro: '長い脚の大きな歩幅で、高速コーナーは無敵。<br>でも急なカーブでは首が振られてもたつく。', theme: 'akagi', landmarks: [] },
   { id: 'irohazaka', data: irohazaka, rival: 'gorilla', label: 'ゴリラ', skill: 0.89, abilities: { grab: true },
     intro: 'ヘアピンでガードレールを腕でつかみ、<br>ぐるんと回ってくる。', theme: 'irohazaka', landmarks: ['iroha-signs', 'autumn'] },
-  { id: 'usui', data: usui, rival: 'panda', label: 'パンダ', skill: 0.91, abilities: { mizo: true },
+  { id: 'usui', data: usui, rival: 'panda', label: 'パンダ', skill: 0.87, abilities: { mizo: true },
     intro: 'のんびりして見えるが、<br>実は溝落としの名手。', theme: 'usui', landmarks: ['megane-bridge'] },
-  { id: 'haruna', data: haruna, rival: 'kaba', label: 'カバ', skill: 0.93, abilities: { mizo: true },
+  { id: 'haruna', data: haruna, rival: 'kaba', label: 'カバ', skill: 0.91, abilities: { mizo: true },
     intro: '峠の伝説。大きな本家のカバ。<br>同じカバ同士、最後の勝負。', theme: 'haruna', landmarks: ['lake'] },
 ];
 

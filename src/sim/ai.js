@@ -40,7 +40,7 @@ export function rivalInput(st, course, skill = 0.85, abilities = {}) {
   let brace = false;
   // 溝落とし中は溝が曲げてくれるので減速しない
   if (st.mode === 'mizo') return finish(0, false);
-  for (let d = 4; d <= look + v * 1.2; d += 4) {
+  for (let d = 4; d <= look + v * 2.5; d += 4) {
     const k = Math.abs(course.curvatureAt(st.s + d));
     if (k < 1e-3) continue;
     // 曲がれる速さ: 横グリップの限界と、ハンドルの効きの限界の小さいほう

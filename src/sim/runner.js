@@ -66,10 +66,12 @@ function substep(st, input, course, dt) {
     st.speed += p.accel * dt * Math.min(1, Math.max(room, 0) / 2);
   } else if (st.mode === 'grab') {
     st.speed = Math.max(st.speed * GRAB_KEEP ** dt, MIN_SPEED * 2);
-  } else if (st.mode === 'run' && Math.abs(steer) <= 0.3 && brace) {
+  } else if (st.mode === 'run' && brace) {
+    // 踏ん張り＝ブレーキ（ドリフトに入らないときは、曲がっていても減速する）
     st.speed -= p.braceBrake * dt;
   } else if (st.mode === 'drift') {
-    st.speed -= (1 - p.driftGrip) * 4 * dt;
+    // 横すべりで速さが落ちる。踏ん張っている間はさらに減速（ドリフトでスピードを殺す）
+    st.speed -= ((1 - p.driftGrip) * 6 + (brace ? p.braceBrake * 0.4 : 0)) * dt;
   } else {
     // 曲がっている間は加速がにぶる（4本足で踏ん張りながら曲がるので）
     const room = p.topSpeed - st.speed;

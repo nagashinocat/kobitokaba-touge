@@ -237,6 +237,14 @@ export function createAudio(opts = {}) {
     drift: () => { const f = noise(ac.currentTime, 0.45, 'bandpass', 2400, 0.25, master); f.Q.value = 3; f.frequency.exponentialRampToValueAtTime(900, ac.currentTime + 0.45); },
     mizo: () => { const t = ac.currentTime; noise(t, 0.12, 'lowpass', 600, 0.6, master); osc(t, 'square', 90, 0.1, 0.3, { out: master, cutoff: 500 }); noise(t + 0.09, 0.1, 'lowpass', 500, 0.4, master); },
     bump: () => { const t = ac.currentTime; noise(t, 0.25, 'lowpass', 400, 0.7, master); osc(t, 'sine', 70, 0.2, 0.5, { out: master }); },
+    // 速度警告のキンコン（ベルのような2つの音）
+    kinkon: () => {
+      const t = ac.currentTime;
+      for (const [f, d] of [[1568, 0], [1175, 0.2]]) {
+        osc(t + d, 'sine', f, 0.7, 0.22, { out: master, cutoff: 8000, attack: 0.002 });
+        osc(t + d, 'sine', f * 2.76, 0.25, 0.05, { out: master, cutoff: 9000, attack: 0.002 });
+      }
+    },
     count: () => osc(ac.currentTime, 'square', 880, 0.12, 0.2, { out: master }),
     go: () => osc(ac.currentTime, 'square', 1760, 0.35, 0.22, { out: master }),
     win: () => [72, 76, 79, 84].forEach((n, i) => osc(ac.currentTime + i * 0.12, 'sawtooth', mtof(n), 0.3, 0.15, { out: master })),

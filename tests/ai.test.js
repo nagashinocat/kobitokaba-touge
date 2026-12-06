@@ -29,7 +29,7 @@ for (const c of COURSES) {
     expect(r.t).toBeGreaterThan(60);
     expect(r.t).toBeLessThan(120);
     expect(r.bumps).toBeLessThanOrEqual(5);
-    const hippo = drive(course, 'kobitokaba', 0.97, { mizo: true });
+    const hippo = drive(course, 'kobitokaba', 0.95, { mizo: true });
     expect(hippo.finished).toBe(true);
     expect(hippo.t).toBeLessThan(r.t);
     if (c.abilities.grab) expect(r.grab).toBeGreaterThan(0);
