@@ -11,6 +11,8 @@ import { attachEyes, updateEyes } from './anim/eyes.js';
 import { createControls } from './input/controls.js';
 import { createHud } from './ui/hud.js';
 import { createAudio } from './audio/eurobeat.js';
+import { resumeAction } from './flow.js';
+import { resolveContact } from './sim/contact.js';
 import hakone from './course/data/hakone.json';
 
 const RIVAL = { name: 'rhino', label: 'サイ', skill: 0.85, intro: '直線の突進は最速。曲がるのは下手。<br>コーナーで抜け。' };
@@ -73,19 +75,36 @@ async function start() {
   };
   window.__game = game; // デバッグ用
   const audio = createAudio();
-  game.onFirstTap = () => { audio.unlock().then(() => audio.startBgm()); };
+  game.onFirstTap = () => { if (audio.needsUnlock()) audio.unlock().then(() => { if (!audio.needsUnlock()) audio.startBgm(); }); };
   game.onTrick = (m) => audio.sfx(m);
   game.onBump = () => audio.sfx('bump');
   game.onRunEnd = (b) => { if (b.phase === 'done') audio.sfx(b.winner === 'player' ? 'win' : 'lose'); };
   // どこかを最初に触ったときにも音を有効にする
-  addEventListener('touchend', () => game.onFirstTap(), { once: true });
-  addEventListener('click', () => game.onFirstTap(), { once: true });
+  // iPhone はロックや着信で音が止まるので、タップのたびに確認して鳴らし直す
+  addEventListener('touchend', () => game.onFirstTap());
+  addEventListener('click', () => game.onFirstTap());
 
   addEventListener('resize', ctx.resize);
   addEventListener('orientationchange', () => setTimeout(ctx.resize, 200));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { game.paused = true; audio.suspend(); }
-    else { game.paused = false; last = performance.now(); audio.resume(); }
+    if (document.hidden) { game.paused = true; audio.suspend(); return; }
+    last = performance.now();
+    audio.resume();
+    if (resumeAction(game.phase) === 'askResume') {
+      // いきなり走り出さない: 「再開」を押したら 3-2-1 から
+      controls.clear();
+      hud.setControlsVisible(false);
+      hud.show('<div class="big">一時停止中</div>', [{ label: '再開', onClick: () => {
+        game.onFirstTap();
+        hud.hide();
+        hud.setControlsVisible(true);
+        game.countdown = 3;
+        game.phase = 'count';
+        game.paused = false;
+      } }]);
+    } else {
+      game.paused = false;
+    }
   });
 
   const setupRun = () => {
@@ -206,6 +225,7 @@ async function start() {
     hud.setBrace(input.brace);
     game.st = stepRunner(game.st, input, course, dt);
     game.rv = stepRunner(game.rv, rivalInput(game.rv, course, RIVAL.skill), course, dt);
+    [game.st, game.rv] = resolveContact(game.st, game.rv, course.width / 2);
     if (game.st.mode !== prevMode && (game.st.mode === 'drift' || game.st.mode === 'mizo')) game.onTrick?.(game.st.mode), hud.trick(game.st.mode);
     if (game.st.mode === 'bump' && prevMode !== 'bump') game.onBump?.();
     prevMode = game.st.mode;

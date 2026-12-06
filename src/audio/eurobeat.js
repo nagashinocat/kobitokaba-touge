@@ -148,6 +148,8 @@ export function createAudio() {
     async unlock() {
       try { init(); if (ac && ac.state !== 'running') await ac.resume(); } catch (e) { console.warn('audio unlock failed', e); }
     },
+    /** iPhone のロック・着信のあとは interrupted になる。次のタップで unlock し直す */
+    needsUnlock() { return !ac || ac.state !== 'running'; },
     startBgm() {
       if (!ac || timer) return;
       loopStart = ac.currentTime + 0.1; nextIdx = 0; loopN = 0;
@@ -162,7 +164,7 @@ export function createAudio() {
       bgmGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15);
     },
     sfx(name) { try { if (ac && ac.state === 'running') sfxTable[name]?.(); } catch { /* 音は鳴らなくてもよい */ } },
-    suspend() { ac?.suspend(); },
-    resume() { ac?.resume(); },
+    suspend() { ac?.suspend()?.catch?.(() => {}); },
+    resume() { ac?.resume()?.catch?.(() => {}); },
   };
 }
