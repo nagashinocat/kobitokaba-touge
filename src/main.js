@@ -10,6 +10,7 @@ import { loadAnimal, animateGait, MODEL_INFO } from './anim/rig.js';
 import { attachEyes, updateEyes } from './anim/eyes.js';
 import { createControls } from './input/controls.js';
 import { createHud } from './ui/hud.js';
+import { createAudio } from './audio/eurobeat.js';
 import hakone from './course/data/hakone.json';
 
 const RIVAL = { name: 'rhino', label: 'サイ', skill: 0.85, intro: '直線の突進は最速。曲がるのは下手。<br>コーナーで抜け。' };
@@ -71,12 +72,20 @@ async function start() {
     paused: false, phase: 'title', countdown: 0, input: null,
   };
   window.__game = game; // デバッグ用
+  const audio = createAudio();
+  game.onFirstTap = () => { audio.unlock().then(() => audio.startBgm()); };
+  game.onTrick = (m) => audio.sfx(m);
+  game.onBump = () => audio.sfx('bump');
+  game.onRunEnd = (b) => { if (b.phase === 'done') audio.sfx(b.winner === 'player' ? 'win' : 'lose'); };
+  // どこかを最初に触ったときにも音を有効にする
+  addEventListener('touchend', () => game.onFirstTap(), { once: true });
+  addEventListener('click', () => game.onFirstTap(), { once: true });
 
   addEventListener('resize', ctx.resize);
   addEventListener('orientationchange', () => setTimeout(ctx.resize, 200));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) game.paused = true;
-    else { game.paused = false; last = performance.now(); }
+    if (document.hidden) { game.paused = true; audio.suspend(); }
+    else { game.paused = false; last = performance.now(); audio.resume(); }
   });
 
   const setupRun = () => {
@@ -183,7 +192,9 @@ async function start() {
 
   function update(dt, t) {
     if (game.phase === 'count') {
+      const before = Math.ceil(game.countdown);
       game.countdown -= dt;
+      if (Math.ceil(game.countdown) !== before) audio.sfx(game.countdown > 0 ? 'count' : 'go');
       hud.setCount(game.countdown > 0 ? String(Math.ceil(game.countdown)) : 'GO!');
       hud.setTop(runLabel());
       if (game.countdown <= -0.5) { game.phase = 'running'; hud.setCount(''); }
