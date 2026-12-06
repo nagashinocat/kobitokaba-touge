@@ -47,16 +47,18 @@ function rivalFaceCam(api, ahead = 7, side = 2.6, height = 1.7) {
     api.camera.lookAt(look.x, look.y + 1.2, look.z);
   };
 }
-// コビトカバの横を低く並走するカメラ
-function sideCam(api, side = 3.2, back = 1.5, height = 0.9) {
+// コビトカバの斜め前・外側を低く並走し、いつもコビトカバを画面の真ん中に入れるカメラ
+function sideCam(api, side = 3.2, ahead = 2.5, height = 0.9) {
+  const pos = { x: 0, y: 0, z: 0 };
   return () => {
     const g = api.game, c = g.course;
     const k = c.curvatureAt(g.st.s);
     const out = -(Math.sign(k) || 1);
-    const cam = c.toWorld(Math.max(0, g.st.s - back), g.st.lat + out * side);
-    const look = c.toWorld(g.st.s + 3, g.st.lat);
+    const cam = c.toWorld(g.st.s + ahead, g.st.lat + out * side);
+    api.player.root.getWorldPosition(pos.v ??= api.camera.position.clone());
+    const p = pos.v;
     api.camera.position.set(cam.x, cam.y + height, cam.z);
-    api.camera.lookAt(look.x, look.y + 0.6, look.z);
+    api.camera.lookAt(p.x, p.y + 0.5, p.z);
   };
 }
 const cap = (title, sub) => `<div class="cap">${title}${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -66,14 +68,14 @@ const LOGO = '<div class="logo" data-text="頭文字動物">頭文字動物</div
 function promo(api) {
   const P = (id) => pins(api);
   return [
-    { dur: 3.4, async enter() {
+    { dur: 4.6, async enter() {
       await go(api, 'hakone', { run: 2 });
       const p = P()[2];
       put(api, 'st', p.s0 - 30, 0.5, 24); put(api, 'rv', p.s0 - 37, -0.8, 26);
       api.film.input = ai();
     }, tick(t) { api.hud.setCaption(t < 1.8 ? cap('背後に、ヌシ。') : null); } },
     { dur: 2.6, scale: 0.35, enter() {
-      api.film.camera = sideCam(api, 2.6, 0.5, 0.7);
+      api.film.camera = sideCam(api, 2.8, 2.2, 0.7);
     }, tick() { api.hud.setCaption(LOGO, true); } },
     ...[
       ['akagi', 'キリン', (c) => 300],
@@ -128,7 +130,7 @@ function promo(api) {
       const p = pins(api)[6];
       put(api, 'st', p.s0 - 10, 0, 20); put(api, 'rv', p.s0 - 16, 0, 21);
       api.film.input = ai();
-      api.film.camera = sideCam(api, 3.4, 1, 1.0);
+      api.film.camera = sideCam(api, 3.4, 3, 1.0);
       api.film.noMirror = true;
       api.hud.setControlsVisible(false);
     }, tick() {

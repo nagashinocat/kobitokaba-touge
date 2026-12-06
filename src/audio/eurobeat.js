@@ -2,13 +2,28 @@
 // 楽器はサンプル音源（FluidR3 GM, MIT）を Web Audio で鳴らし、ドラムはドラムマシン風に合成する。
 export const BPM = 155;
 const BEAT = 60 / BPM;
-export const loopSeconds = (bars) => bars * 4 * BEAT;
+export const loopSeconds = (bars, bpm = BPM) => bars * 4 * 60 / bpm;
 
-// A マイナー。コード進行: Am F G Em | Am F G E
-const CHORDS = [
-  [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59],
-  [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59],
-];
+// 峠ごとの曲。テンポ・調・進行・アレンジを変える（どれも自作の進行とメロディ）
+// piano: stab シンコペーションの和音 / arp 16分の分散和音 / off 裏拍の8分
+// guitar: half 後半だけ刻む / always ずっと刻む。brassEvery: 何小節ごとにブラスのキメ。bass: oct 8分オクターブ / run 16分で走る
+export const SONGS = {
+  // 箱根七曲り×サイ: A マイナー Am F G Em | Am F G E
+  hakone: { bpm: 155, seed: 7, piano: 'stab', guitar: 'half', brassEvery: 4, bass: 'oct',
+    chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59], [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]] },
+  // 赤城山×キリン: 高速コーナー向けの速い D マイナー Dm Bb C A
+  akagi: { bpm: 160, seed: 21, piano: 'off', guitar: 'half', brassEvery: 4, bass: 'oct',
+    chords: [[50, 53, 57], [58, 62, 65], [48, 52, 55], [57, 61, 64], [50, 53, 57], [58, 62, 65], [48, 52, 55], [57, 61, 64]] },
+  // いろは坂×ゴリラ: 重く力強い E マイナー Em C D B、ギターずっと、ベースが走る
+  irohazaka: { bpm: 148, seed: 33, piano: 'stab', guitar: 'always', brassEvery: 2, bass: 'run',
+    chords: [[52, 55, 59], [48, 52, 55], [50, 54, 57], [47, 51, 54], [52, 55, 59], [48, 52, 55], [50, 54, 57], [47, 51, 54]] },
+  // 碓氷峠×パンダ: せつない C マイナー Cm Ab Bb Gm | Cm Ab Bb G、ピアノの分散和音
+  usui: { bpm: 152, seed: 48, piano: 'arp', guitar: 'half', brassEvery: 4, bass: 'oct',
+    chords: [[48, 51, 55], [56, 60, 63], [58, 62, 65], [55, 58, 62], [48, 51, 55], [56, 60, 63], [58, 62, 65], [55, 59, 62]] },
+  // 榛名山×カバ: 最終決戦の B マイナー Bm G A F#、ブラスとヒットが多い
+  haruna: { bpm: 162, seed: 64, piano: 'stab', guitar: 'always', brassEvery: 2, bass: 'run', hitEvery: 2,
+    chords: [[59, 62, 66], [55, 59, 62], [57, 61, 64], [54, 57, 61], [59, 62, 66], [55, 59, 62], [57, 61, 64], [54, 58, 61]] },
+};
 const SCALE = [0, 2, 3, 5, 7, 8, 10, 11];
 
 // サンプルを持つ楽器: フォルダ、収録範囲（3半音おき）、音量、余韻
@@ -49,9 +64,11 @@ function rng(seed) {
 }
 
 /** 純粋関数。{t 秒, note MIDI, dur 秒, inst, vel?} の並びを返す */
-export function buildPattern(bars, seed) {
+export function buildPattern(bars, seed, song = SONGS.hakone) {
   const out = [];
   const r = rng(seed);
+  const BEAT = 60 / song.bpm;
+  const CHORDS = song.chords;
   const s16 = BEAT / 4;
   const motif = [];
   for (let i = 0; i < 32; i++) {
@@ -71,17 +88,20 @@ export function buildPattern(bars, seed) {
     }
     for (let i = 0; i < 16; i++) out.push({ t: t0 + i * s16, note: 0, dur: i % 4 === 2 ? 0.16 : 0.04, inst: i % 4 === 2 ? 'ohat' : 'chat', vel: i % 2 ? 0.6 : 1 });
     // ベース: 8分でオクターブを跳ねる
-    for (let i = 0; i < 8; i++) out.push({ t: t0 + i * BEAT / 2, note: chord[0] - 24 + (i % 2) * 12, dur: BEAT / 2 * 0.85, inst: 'bass' });
+    if (song.bass === 'run') for (let i = 0; i < 16; i++) out.push({ t: t0 + i * s16, note: chord[0] - 24 + (i % 4 === 2 ? 12 : i % 4 === 3 ? 7 : 0), dur: s16 * 0.85, inst: 'bass' });
+    else for (let i = 0; i < 8; i++) out.push({ t: t0 + i * BEAT / 2, note: chord[0] - 24 + (i % 2) * 12, dur: BEAT / 2 * 0.85, inst: 'bass' });
     // ストリングス: 小節いっぱいの和音
     for (const n of chord) out.push({ t: t0, note: n, dur: 4 * BEAT, inst: 'strings' });
     // ピアノ: シンコペーションの和音
-    for (const i of [2, 6, 10, 13]) for (const n of chord) out.push({ t: t0 + i * s16, note: n + 12, dur: s16 * 1.5, inst: 'piano' });
-    // ブラス: 4小節目ごとのキメ
-    if (bar % 4 === 3) for (const i of [0, 6, 12]) for (const n of chord) out.push({ t: t0 + i * s16, note: n + 12, dur: s16 * 1.6, inst: 'brass' });
+    if (song.piano === 'arp') for (let i = 0; i < 16; i++) out.push({ t: t0 + i * s16, note: chord[[0, 1, 2, 1][i % 4]] + 12 + (i % 8 >= 4 ? 12 : 0), dur: s16 * 1.2, inst: 'piano', vel: i % 4 === 0 ? 1 : 0.7 });
+    else if (song.piano === 'off') for (let i = 0; i < 4; i++) for (const n of chord) out.push({ t: t0 + (i + 0.5) * BEAT, note: n + 12, dur: s16 * 1.4, inst: 'piano' });
+    else for (const i of [2, 6, 10, 13]) for (const n of chord) out.push({ t: t0 + i * s16, note: n + 12, dur: s16 * 1.5, inst: 'piano' });
+    // ブラス: 決まった小節ごとのキメ
+    if (bar % song.brassEvery === song.brassEvery - 1) for (const i of [0, 6, 12]) for (const n of chord) out.push({ t: t0 + i * s16, note: n + 12, dur: s16 * 1.6, inst: 'brass' });
     // オーケストラヒット: 区切りの頭
-    if (bar % 4 === 0) out.push({ t: t0, note: chord[0] + 12, dur: 0.6, inst: 'hit' });
-    // ギター: 後半は16分の刻み
-    if (half) for (let i = 0; i < 16; i++) out.push({ t: t0 + i * s16, note: chord[0] - 12, dur: s16 * 0.8, inst: 'guitar', vel: i % 4 === 0 ? 1 : 0.7 });
+    if (bar % (song.hitEvery ?? 4) === 0) out.push({ t: t0, note: chord[0] + 12, dur: 0.6, inst: 'hit' });
+    // ギター: 後半（または、ずっと）16分の刻み
+    if (half || song.guitar === 'always') for (let i = 0; i < 16; i++) out.push({ t: t0 + i * s16, note: chord[0] - 12, dur: s16 * 0.8, inst: 'guitar', vel: i % 4 === 0 ? 1 : 0.7 });
     // リード: 型をなぞりつつ、コードの音から音階で上下
     let deg = 0;
     for (let i = 0; i < 16; i++) {
@@ -106,9 +126,10 @@ export function createAudio(opts = {}) {
   let ac = null, master = null, bgmGain = null, noiseBuf = null, delay = null, reverb = null;
   let timer = null, loopStart = 0, nextIdx = 0, loopN = 0;
   let level = 0.3, barLayers = layersFor(level), lastBar = -1;
-  const BAR = 4 * BEAT;
-  const pattern = buildPattern(8, 7);
-  const L = loopSeconds(8);
+  let song = SONGS.hakone, songId = 'hakone';
+  let BAR = 4 * 60 / song.bpm;
+  let pattern = buildPattern(8, song.seed, song);
+  let L = loopSeconds(8, song.bpm);
   const samples = new Map(); // "folder/note" → AudioBuffer
   let loading = null;
 
@@ -276,6 +297,16 @@ export function createAudio(opts = {}) {
       timer = setInterval(schedule, 25);
       schedule();
     },
+    /** 峠ごとの曲に切りかえる（鳴っていれば、すぐ新しい曲の頭から） */
+    setSong(id) {
+      const next = SONGS[id] ?? SONGS.hakone;
+      if (next === song) return;
+      song = next; songId = id;
+      BAR = 4 * 60 / song.bpm; pattern = buildPattern(8, song.seed, song); L = loopSeconds(8, song.bpm);
+      if (delay) delay.delayTime.value = 0.75 * 60 / song.bpm;
+      if (ac && timer) { loopStart = ac.currentTime + 0.08; nextIdx = 0; loopN = 0; lastBar = -1; }
+    },
+    get song() { return songId; },
     /** 盛り上がり 0〜1（次の小節から反映） */
     setIntensity(v) { level = Math.max(0, Math.min(1, v)); },
     stopBgm() {

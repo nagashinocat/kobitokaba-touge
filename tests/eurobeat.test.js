@@ -64,3 +64,21 @@ test('盛り上がり: 低いときはストリングスとハイハットだけ
   expect(layersFor(0.5).has('lead')).toBe(false);
   expect(layersFor(0.65).has('lead')).toBe(true);
 });
+
+import { SONGS } from '../src/audio/eurobeat.js';
+import { COURSES } from '../src/courses.js';
+
+test('5つの峠それぞれに曲があり、テンポか調か進行がちがう', () => {
+  const keys = new Set();
+  for (const c of COURSES) {
+    const s = SONGS[c.id];
+    expect(s, c.id).toBeTruthy();
+    keys.add(`${s.bpm}:${s.chords.map((ch) => ch[0]).join()}`);
+    const p = buildPattern(8, s.seed, s);
+    const L = loopSeconds(8, s.bpm);
+    for (const e of p) expect(e.t).toBeLessThan(L);
+    // キックは4つ打ちのまま
+    expect(p.filter((e) => e.inst === 'kick').length).toBe(32);
+  }
+  expect(keys.size).toBe(COURSES.length);
+});

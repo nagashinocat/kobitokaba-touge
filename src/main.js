@@ -151,6 +151,7 @@ async function start() {
   });
 
   async function enterCourse(def) {
+    audio.setSong(def.id); // 峠ごとの曲
     // 同じ峠ならそのまま（作り直さない）
     if (def === game.def && game.course) { (game.mode === 'ta' ? showTaIntro : showIntro)(); return; }
     hud.setControlsVisible(false);
@@ -251,6 +252,7 @@ async function start() {
     return `${b.set > 1 ? `延長${b.set - 1}・` : ''}${b.run}本目 ${names()[b.leader]}先行`;
   };
   const showTitle = () => {
+    audio.setSong('hakone'); // タイトルは箱根の曲
     game.phase = 'title';
     hud.setControlsVisible(false);
     hud.show(`<div class="logo" data-text="頭文字動物">頭文字動物</div><div class="tagline">コビトカバ、峠を攻める。</div>`, [
