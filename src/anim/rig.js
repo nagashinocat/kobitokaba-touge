@@ -51,6 +51,10 @@ export function classifyBones(bones, bbox) {
         bl: chainFrom('LeftUpLeg'), br: chainFrom('RightUpLeg'),
       },
       head: mx('Head'),
+      tail: (() => {
+        const t = kids.get(mx('Hips')).find((n) => !n.startsWith('mixamorig'));
+        return t ? mainChain(t).at(-1) : null;
+      })(),
       forward: 1,
       biped: true,
     };
@@ -65,7 +69,7 @@ export function classifyBones(bones, bbox) {
     const others = ch.filter((c) => !isLeg(c) && subtree(c).length >= 2);
     if (legs.length === 2) groups.push({ at: b, legs, others });
   }
-  if (groups.length < 2) return { legs: { fl: [], fr: [], bl: [], br: [] }, head: null, forward: 1 };
+  if (groups.length < 2) return { legs: { fl: [], fr: [], bl: [], br: [] }, head: null, tail: null, forward: 1 };
   // 頭は、背骨の付け根から遠い（深い）枝分かれにつく
   groups.sort((a, b) => b.at.depth - a.at.depth);
   const front = groups[0], back = groups[groups.length - 1];
@@ -85,7 +89,10 @@ export function classifyBones(bones, bbox) {
     legs[fb + 'l'] = mainChain(a).slice(0, 5);
     legs[fb + 'r'] = mainChain(b).slice(0, 5);
   }
-  return { legs, head, forward };
+  // しっぽ: うしろの脚と同じ所から分かれる、脚でない枝の先
+  const tailRoot = back.others.find((n) => by.get(mainChain(n).at(-1)).worldPos.z * forward < backPos.z * forward - 0.05);
+  const tail = tailRoot ? mainChain(tailRoot).at(-1) : null;
+  return { legs, head, tail, forward };
 }
 
 function bonesFrom(skeleton) {
@@ -155,7 +162,9 @@ export async function loadAnimal(name, loader = new GLTFLoader()) {
     if (r.forward < 0) model.rotation.y = Math.PI;
     const root = new THREE.Group();
     root.add(model);
-    const view = { root, legs, head: byName.get(r.head) ?? null, forward: 1, name, height: info.height, rest: new Map(), axes: new Map() };
+    const view = { root, legs, head: byName.get(r.head) ?? null, tail: byName.get(r.tail) ?? null, forward: 1, name, height: info.height, rest: new Map(), axes: new Map() };
+    // しっぽのない動物は、おしりの位置にテールランプ
+    view.rearLocal = new THREE.Vector3(0, info.height * 0.55, (r.forward > 0 ? box.min.z : -box.max.z) * s + 0.05);
     prepareRig(view, model);
     // 目の位置（元モデル単位）を、実際の頭の骨の位置からのずれとして覚えておく
     // （骨組みによっては骨の座標の取り方が違うので、読み込んだ後の本当の位置を使う）

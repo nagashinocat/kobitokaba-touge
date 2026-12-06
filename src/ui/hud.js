@@ -74,6 +74,26 @@ const css = `
 #ui .select .item small{display:block;font-size:13px;font-weight:500;opacity:.75;margin-top:2px}
 #ui .select .item.locked{opacity:.35}
 #ui .select .item.cleared{border:1px solid rgba(255,211,107,.6)}
+#ui .caption{position:absolute;left:0;right:0;top:15%;text-align:center;padding:0 16px;pointer-events:none;display:none}
+#ui .caption .cap{display:inline-block;font-size:26px;font-weight:900;font-style:italic;line-height:1.35;color:#fff;letter-spacing:.04em;
+  padding:10px 22px;background:linear-gradient(100deg,rgba(0,40,70,.82),rgba(40,0,70,.82));clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);
+  box-shadow:inset 0 0 0 2px rgba(0,240,255,.7);text-shadow:0 0 8px rgba(0,240,255,.8)}
+#ui .caption .cap small{display:block;font-size:15px;font-weight:700;font-style:normal;letter-spacing:.02em;opacity:.95}
+#ui .caption.center{top:34%}
+/* 会話: 顔の窓とセリフの窓 */
+#ui .talk{position:absolute;left:0;right:0;bottom:0;top:0;pointer-events:auto;background:linear-gradient(180deg,transparent 40%,rgba(5,7,13,.75) 100%)}
+#ui .talk .box{position:absolute;left:12px;right:12px;bottom:max(24px,env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end}
+#ui .talk .box.player{flex-direction:row-reverse}
+#ui .talk .face{flex:none;width:min(30vw,120px);aspect-ratio:1;border-radius:10px;overflow:hidden;
+  box-shadow:0 0 0 3px var(--c,#00f0ff),0 0 18px var(--c,#00f0ff);background:#101830}
+#ui .talk .face img{width:100%;height:100%;object-fit:cover;display:block}
+#ui .talk .msg{position:relative;flex:1;min-height:110px;padding:12px 14px 16px;border-radius:10px;background:rgba(10,14,30,.92);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+#ui .talk .name{display:inline-block;font-size:14px;font-weight:900;letter-spacing:.1em;padding:2px 10px;margin-bottom:6px;color:#0a0e1e;background:var(--c,#00f0ff)}
+#ui .talk .text{font-size:18px;line-height:1.6;font-weight:700;min-height:3.2em}
+#ui .talk .more{position:absolute;right:16px;bottom:8px;font-size:14px;opacity:.8;animation:blink .8s steps(2) infinite}
+#ui .talk .skip{position:absolute;top:max(14px,env(safe-area-inset-top));right:12px;min-width:0;padding:8px 18px;font-size:14px}
+@keyframes blink{50%{opacity:0}}
 #ui .count{position:absolute;top:38%;left:0;right:0;text-align:center;font-size:72px;font-weight:900;font-style:italic;color:#ffd36b}
 `;
 
@@ -89,7 +109,8 @@ export function createHud(root) {
     <canvas class="minimap" width="300" height="200"></canvas>
     <canvas class="speedo" width="236" height="236"></canvas>
     <div class="trick"></div>
-    <div class="count"></div>`;
+    <div class="count"></div>
+    <div class="caption"></div>`;
   const $ = (s) => root.querySelector(s);
   let trickTimer = 0;
   // ミニマップ: コースの形を一度だけ描き、毎フレーム点だけ描き足す
@@ -201,6 +222,53 @@ export function createHud(root) {
         root.appendChild(overlay);
       };
       render();
+    },
+    /** 会話。lines: [{who,text}]、faces: {rival:{img,name,color}, player:{...}}。終わったら onDone */
+    showDialogue(lines, faces, onDone, typed, cps) {
+      overlay?.remove();
+      overlay = document.createElement('div');
+      overlay.className = 'talk';
+      root.appendChild(overlay);
+      const skip = document.createElement('button');
+      skip.className = 'skip'; skip.textContent = 'スキップ';
+      overlay.appendChild(skip);
+      const box = document.createElement('div');
+      overlay.appendChild(box);
+      let i = 0, start = performance.now(), raf = 0, done = false;
+      const finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); overlay.remove(); overlay = null; onDone(); };
+      const render = () => {
+        const l = lines[i], f = faces[l.who];
+        box.className = `box ${l.who}`;
+        box.style.setProperty('--c', f.color);
+        box.innerHTML = `<div class="face" style="--c:${f.color}"><img alt="" src="${f.img}"></div>
+          <div class="msg"><div class="name">${f.name}</div><div class="text"></div><div class="more">▼</div></div>`;
+        start = performance.now();
+      };
+      const tick = () => {
+        const l = lines[i];
+        const shown = typed(l.text, (performance.now() - start) / 1000);
+        const el = box.querySelector('.text');
+        if (el && el.textContent !== shown) el.textContent = shown;
+        box.querySelector('.more').style.visibility = shown.length >= [...l.text].length ? 'visible' : 'hidden';
+        raf = requestAnimationFrame(tick);
+      };
+      overlay.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.target === skip) { finish(); return; }
+        const l = lines[i];
+        const full = [...l.text].length;
+        if (typed(l.text, (performance.now() - start) / 1000).length < full) start = performance.now() - (full / cps) * 1000 - 50; // 全部出す
+        else if (++i >= lines.length) finish();
+        else render();
+      });
+      render(); tick();
+    },
+    /** 撮影用の字幕。html が空なら消す。center: 画面のまん中寄せ */
+    setCaption(html, center = false) {
+      const el = $('.caption');
+      el.style.display = html ? 'block' : 'none';
+      el.className = `caption${center ? ' center' : ''}`;
+      if (html !== el.dataset.html) { el.innerHTML = html ?? ''; el.dataset.html = html ?? ''; }
     },
     setBrace(on) { $('.brace').classList.toggle('on', on); },
     setTop(text) { $('.gap').textContent = text; },

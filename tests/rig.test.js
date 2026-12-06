@@ -40,3 +40,12 @@ test('パンダ: 読み込み時に骨の名前から「:」が消えても（th
   expect(r.legs.bl[0]).toBe('mixamorigLeftUpLeg');
   expect(r.legs.fr[0]).toBe('mixamorigRightShoulder');
 });
+
+test.each([
+  ['コビトカバ', hippo, 'Bone_002'], ['サイ', rhino, 'Bone_010'], ['キリン', giraffe, 'Bone_005'], ['パンダ', panda, 'Bone_002'],
+])('%s: しっぽの先が分かる（テールランプ用）', (_, f, tip) => {
+  expect(classifyBones(f.bones, f.bbox).tail).toBe(tip);
+});
+test('ゴリラ（しっぽなし）は tail が null', () => {
+  expect(classifyBones(gorilla.bones, gorilla.bbox).tail).toBeNull();
+});

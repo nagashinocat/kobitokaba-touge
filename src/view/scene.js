@@ -4,7 +4,8 @@ export const NIGHT_SKY = 0x0b1020;
 
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const film = new URLSearchParams(location.search).has('film');
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, film ? 2 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;

@@ -75,13 +75,31 @@ export function attachEyes(view, color, { withLight = false, length = 16 } = {})
   }
   view.root.add(eyes);
   view.eyes = eyes;
+  // テールランプ（しっぽの先が赤く光る。踏ん張る＝ブレーキで明るくなる）
+  const tail = new THREE.Group();
+  const tailSize = Math.min(1.1, Math.max(0.6, h * 0.5));
+  const tglow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff1a1a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }));
+  const tcore = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb0a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9 }));
+  tglow.scale.setScalar(tailSize); tcore.scale.setScalar(tailSize * 0.3);
+  tail.add(tglow, tcore);
+  tail.userData = { glow: tglow, core: tcore, size: tailSize };
+  view.root.add(tail);
+  view.tailLight = tail;
   updateEyes(view);
   return { group: eyes, light };
 }
 
 const tmp = new THREE.Vector3();
-export function updateEyes(view) {
+export function updateEyes(view, braking = false) {
   if (!view.eyes) return;
+  if (view.tailLight) {
+    if (view.tail && !view.fallback) { view.tail.getWorldPosition(tmp); view.root.worldToLocal(tmp); }
+    else tmp.copy(view.rearLocal ?? tmp.set(0, view.height * 0.55, -view.height * 0.9));
+    view.tailLight.position.copy(tmp);
+    const u = view.tailLight.userData, k = braking ? 1.8 : 1;
+    u.glow.scale.setScalar(u.size * k);
+    u.glow.material.opacity = braking ? 1 : 0.7;
+  }
   const h = view.height;
   if (view.head && !view.fallback) {
     view.head.getWorldPosition(tmp);

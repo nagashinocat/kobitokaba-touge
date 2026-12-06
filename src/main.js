@@ -11,6 +11,9 @@ import { rivalInput, resetAi } from './sim/ai.js';
 import { createBattle, startRun, judgeTick, START_GAP } from './sim/battle.js';
 import { loadAnimal, animateGait, MODEL_INFO } from './anim/rig.js';
 import { attachEyes, updateEyes } from './anim/eyes.js';
+import { createTrail } from './anim/trail.js';
+import { renderPortrait } from './view/portrait.js';
+import { STORIES, typed, CPS } from './story/stories.js';
 import { createControls } from './input/controls.js';
 import { createHud } from './ui/hud.js';
 import { createAudio } from './audio/eurobeat.js';
@@ -196,10 +199,29 @@ async function start() {
     game.rv = createRunner(def.rival, 6, 1.2);
     game.course = course;
     followCamera(game.st, course, 0, true);
-    (game.mode === 'ta' ? showTaIntro : showIntro)();
+    // はじめての峠では、勝負の前に会話（物語）
+    if (game.mode !== 'ta' && !loadFlag(storage, `story-${def.id}`) && !game.seenStory?.has(def.id) && !params.get('auto') && !params.get('film')) {
+      (game.seenStory ??= new Set()).add(def.id);
+      saveFlag(storage, `story-${def.id}`);
+      showStory(def, 'before', showIntro);
+    } else (game.mode === 'ta' ? showTaIntro : showIntro)();
+  }
+  // 会話の画面（顔の窓は3Dモデルから描く）
+  function showStory(def, part, then) {
+    const lines = STORIES[def.id]?.[part];
+    if (!lines?.length) { then(); return; }
+    game.phase = 'story';
+    hud.setControlsVisible(false);
+    const rv = rivals.get(def.rival);
+    const faces = {
+      rival: { img: renderPortrait(renderer, rv), name: def.label, color: game.rivalColor },
+      player: { img: renderPortrait(renderer, player), name: 'コビトカバ', color: '#ffd36b' },
+    };
+    hud.showDialogue(lines, faces, then, typed, CPS);
   }
 
   const setupRun = () => {
+    game.clearTrails?.();
     if (game.mode === 'ta') {
       game.st = createRunner('kobitokaba', 6, 0);
       game.rv = createRunner(game.def.rival, 6, 0);
@@ -305,6 +327,7 @@ async function start() {
           hud.showHowto(HOWTO_PAGES, go);
         } else go();
       } },
+      { label: '会話を見る', onClick: () => showStory(game.def, 'before', showIntro) },
       { label: 'あそびかた', onClick: () => hud.showHowto(HOWTO_PAGES, showIntro, 'もどる') },
       { label: '峠選びへ', onClick: () => showSelect('battle') },
     ]);
@@ -341,11 +364,25 @@ async function start() {
   let last = performance.now();
   let prevMode = 'run';
   const mirrorCam = new THREE.PerspectiveCamera(50, 2.4, 0.1, 200);
+  // ドリフト中のテールランプの残光
+  const trails = { st: createTrail(0xff2a2a, 0.28), rv: createTrail(0xff2a2a, 0.45) };
+  scene.add(trails.st.mesh, trails.rv.mesh);
+  const tailPos = new THREE.Vector3();
+  game.clearTrails = () => { trails.st.clear(); trails.rv.clear(); };
   const size = new THREE.Vector2();
 
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
+    renderFrame(dt, now);
+    requestAnimationFrame(frame);
+  }
+
+  // 撮影用（?film=…）: 外から1コマずつ進める。film.updateHook で入力やカメラを差しかえられる
+  const film = { input: null, camera: null, hideHud: false };
+  game.film = film;
+
+  function renderFrame(dt, now) {
     if (!game.paused && game.course) update(dt, now / 1000);
     const course = game.course;
     if (course) {
@@ -356,9 +393,15 @@ async function start() {
       const k = course.curvatureAt(game.st.s);
       animateGait(player, { ...game.st, steer: game.input?.steer ?? Math.sign(k), speed: game.phase === 'running' || game.phase === 'count' ? game.st.speed : 0 }, t);
       animateGait(game.rival, { ...game.rv, steer: Math.sign(course.curvatureAt(game.rv.s)) }, t);
-      updateEyes(player);
-      updateEyes(game.rival);
-      followCamera(game.st, course, dt);
+      updateEyes(player, !!game.input?.brace);
+      updateEyes(game.rival, !!game.rvInput?.brace);
+      for (const [key, view, st] of [['st', player, game.st], ['rv', game.rival, game.rv]]) {
+        if (!view.tailLight) continue;
+        view.tailLight.getWorldPosition(tailPos);
+        const on = st.mode === 'drift' && (key === 'st' || game.mode !== 'ta');
+        trails[key].update(tailPos, on, camera, dt);
+      }
+      if (film.camera) film.camera(now / 1000, dt); else followCamera(game.st, course, dt);
       game.worldTick?.(now / 1000);
       // 遠景はカメラについて回る
       game.backdrop.position.x = camera.position.x;
@@ -372,7 +415,8 @@ async function start() {
       const lv = game.phase === 'running' ? (game.mode !== 'ta' && game.battle.set > 1 ? 1 : 0.45 + 0.55 * prog)
         : game.phase === 'count' ? 0.4 : game.phase === 'result' ? 0.25 : 0.3;
       audio.setIntensity(lv);
-      hud.setStick(game.phase === 'running' || game.phase === 'count' ? controls.stick() : null, controls.radius());
+      const stick = film.stick !== undefined ? film.stick : controls.stick();
+      hud.setStick(game.phase === 'running' || game.phase === 'count' ? stick : null, controls.radius());
     } else if (game.title) {
       audio.setIntensity(0.3);
       game.title.scene.update(now / 1000);
@@ -391,9 +435,8 @@ async function start() {
     // 後ろから迫られているときだけ、バックミラーを出す（目の光が迫ってくるのが見える）
     if (course) {
       const behind = game.st.s - game.rv.s;
-      if (game.mode !== 'ta' && (game.phase === 'running' || game.phase === 'count') && behind > 0 && behind < 70) renderMirror();
+      if (game.mode !== 'ta' && !film.noMirror && (game.phase === 'running' || game.phase === 'count') && behind > 0 && behind < 70) renderMirror();
     }
-    requestAnimationFrame(frame);
   }
 
   function renderMirror() {
@@ -435,7 +478,8 @@ async function start() {
     }
     if (game.phase !== 'running') return;
     // ?auto=1 は確認用の自動運転
-    const input = params.get('auto') ? rivalInput(game.st, course, 0.97, { mizo: true }) : controls.read(t);
+    const input = film.input ? film.input(game.st, course, t)
+      : params.get('auto') ? rivalInput(game.st, course, 0.97, { mizo: true }) : controls.read(t);
     game.input = input;
     hud.setBrace(input.brace);
     const boostBefore = game.st.boost ?? 0;
@@ -460,7 +504,8 @@ async function start() {
       }
       return;
     }
-    game.rv = stepRunner(game.rv, rivalInput(game.rv, course, game.def.skill, game.def.abilities), course, dt);
+    game.rvInput = rivalInput(game.rv, course, game.def.skill, game.def.abilities);
+    game.rv = stepRunner(game.rv, game.rvInput, course, dt);
     [game.st, game.rv] = resolveContact(game.st, game.rv, course.width / 2);
     if (game.st.mode !== prevMode && (game.st.mode === 'drift' || game.st.mode === 'mizo')) { game.onTrick(game.st.mode); hud.trick(game.st.mode); }
     if (game.st.mode === 'bump' && prevMode !== 'bump') game.onBump();
@@ -469,7 +514,7 @@ async function start() {
     const b = game.battle;
     const playerLeads = b.leader === 'player';
     const L = playerLeads ? game.st : game.rv, F = playerLeads ? game.rv : game.st;
-    game.battle = judgeTick(b, { leaderS: L.s, followerS: F.s, followerSpeed: F.speed, leaderDone: L.finished, followerDone: F.finished }, dt);
+    if (!film.noJudge) game.battle = judgeTick(b, { leaderS: L.s, followerS: F.s, followerSpeed: F.speed, leaderDone: L.finished, followerDone: F.finished }, dt);
     const gap = game.battle.lastGap;
     const meters = Math.abs(L.s - F.s).toFixed(0);
     const n = names();
@@ -478,8 +523,26 @@ async function start() {
     if (game.battle.phase !== 'running') {
       game.phase = 'result';
       game.onRunEnd(game.battle);
-      if (game.battle.phase === 'done') showDone(); else showRunEnd();
+      if (game.battle.phase === 'done') {
+        // 勝ったら、ヌシのひとことを聞いてから結果へ
+        if (game.battle.winner === 'player' && !film.noJudge) showStory(game.def, 'win', showDone); else showDone();
+      } else showRunEnd();
     }
   }
-  requestAnimationFrame(frame);
+  if (params.get('film')) {
+    // 撮影: 時間を外から進める（30コマ/秒）
+    let clock = 0;
+    const api = {
+      game, hud, audio, camera, scene, player, rivals, COURSES, film,
+      enterCourse, setupRun, showTitle, showTaResult, startBattle: (run) => {
+        game.battle = run === 2 ? startRun({ ...startRun(createBattle()), results: ['draw'] }) : startRun(createBattle());
+        setupRun();
+      },
+      step(dt = 1 / 30) { clock += dt * 1000; renderFrame(dt, clock); },
+      followCamera,
+    };
+    import('./film.js').then((m) => { window.__film = m.createFilm(api, params.get('film')); });
+  } else {
+    requestAnimationFrame(frame);
+  }
 }
