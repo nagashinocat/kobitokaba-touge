@@ -1,4 +1,4 @@
-import { PARAMS, LATERAL_G, DRIFT_TURN_BONUS, DRIFT_EXIT, MIZO_TIME, BUMP_TIME, MIN_SPEED } from './params.js';
+import { PARAMS, LATERAL_G, DRIFT_TURN_BONUS, DRIFT_EXIT, MIZO_TIME, BUMP_TIME, MIN_SPEED, GRAB_TIME, GRAB_KEEP } from './params.js';
 
 // yaw: 道の向きに対する「進む向き」(rad, 左が正)。体の向きは yaw + slip。
 export function createRunner(animal, s, lat) {
@@ -31,7 +31,7 @@ export function stepRunner(st0, input, course, dt) {
 
 function substep(st, input, course, dt) {
   const p = PARAMS[st.animal];
-  const { steer, brace, tap } = input;
+  const { steer, brace, tap, grab } = input;
   const k = course.curvatureAt(st.s);
   const half = course.width / 2;
 
@@ -42,6 +42,10 @@ function substep(st, input, course, dt) {
   if (tap && st.gutterAgo <= p.mizoWindow && st.mode !== 'bump') {
     st.mode = 'mizo';
     st.timer = MIZO_TIME;
+  } else if (grab && Math.abs(k) > 1 / 18 && st.mode !== 'bump' && st.mode !== 'mizo') {
+    // ゴリラの特技: ガードレールをつかんで回る
+    st.mode = 'grab';
+    st.timer = GRAB_TIME;
   } else if (st.mode === 'run' && steer !== 0 && brace && st.speed > p.topSpeed * 0.5) {
     st.mode = 'drift';
     st.timer = DRIFT_EXIT;
@@ -50,7 +54,7 @@ function substep(st, input, course, dt) {
     if (brace) st.timer = DRIFT_EXIT;
     else st.timer -= dt;
     if (st.timer <= 0) st.mode = 'run';
-  } else if (st.mode === 'mizo' || st.mode === 'bump') {
+  } else if (st.mode === 'mizo' || st.mode === 'bump' || st.mode === 'grab') {
     st.timer -= dt;
     if (st.timer <= 0) st.mode = 'run';
   }
@@ -60,6 +64,8 @@ function substep(st, input, course, dt) {
     // 溝に足を引っかけている間は速度を落とさず、加速も続く
     const room = p.topSpeed - st.speed;
     st.speed += p.accel * dt * Math.min(1, Math.max(room, 0) / 2);
+  } else if (st.mode === 'grab') {
+    st.speed = Math.max(st.speed * GRAB_KEEP ** dt, MIN_SPEED * 2);
   } else if (st.mode === 'run' && steer === 0 && brace) {
     st.speed -= p.braceBrake * dt;
   } else if (st.mode === 'drift') {
@@ -75,8 +81,8 @@ function substep(st, input, course, dt) {
   const v = Math.max(st.speed, 1);
   const roadTurn = k * v; // 道に沿うのに必要な旋回 rad/s
   let omega;
-  if (st.mode === 'mizo') {
-    // 溝が足をカーブに沿って導く：グリップの限界を超えて道に沿って曲がれる
+  if (st.mode === 'mizo' || st.mode === 'grab') {
+    // 溝（またはつかんだガードレール）が体をカーブに沿って導く：グリップの限界を超えて道に沿って曲がれる
     const needed = (k * v) / Math.max(0.3, 1 - k * st.lat);
     omega = needed - st.yaw * 4 * p.mizoYawBoost;
   } else {
@@ -96,6 +102,11 @@ function substep(st, input, course, dt) {
   // --- 位置 ---
   st.s += ((st.speed * Math.cos(st.yaw)) / Math.max(0.3, 1 - k * st.lat)) * dt;
   st.lat += st.speed * Math.sin(st.yaw) * dt;
+  if (st.mode === 'grab') {
+    // ガードレールをつかんでいるので、外側の端に寄る
+    const g = half - 0.6;
+    st.lat += (-Math.sign(k) * g - st.lat) * Math.min(1, dt * 3);
+  }
   if (st.mode === 'mizo') {
     // 溝の中に足を保つ
     const g = half - course.gutterWidth / 2;
