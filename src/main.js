@@ -7,6 +7,10 @@ import hakone from './course/data/hakone.json';
 const canvas = document.getElementById('game');
 const { renderer, scene, camera, resize } = createScene(canvas);
 const course = buildCourse(latLonToLocal(hakone.points));
+if (new URLSearchParams(location.search).get('view') === 'animals') {
+  import('./viewer.js').then((m) => m.animalViewer({ renderer, scene, camera }));
+  throw new Error('viewer');
+}
 scene.add(buildRoadMesh(course));
 addEventListener('resize', resize);
 
