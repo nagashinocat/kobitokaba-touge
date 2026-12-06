@@ -346,7 +346,9 @@ async function start() {
     const input = params.get('auto') ? rivalInput(game.st, course, 0.97, { mizo: true }) : controls.read(t);
     game.input = input;
     hud.setBrace(input.brace);
+    const boostBefore = game.st.boost ?? 0;
     game.st = stepRunner(game.st, input, course, dt);
+    if ((game.st.boost ?? 0) > boostBefore + 1e-6) { hud.trick('boost'); audio.sfx('boost'); }
     // 100km/h を超えたらキンコン
     const ch = chimeTick(game.st.speed * 3.6, game.chime, t);
     game.chime = ch.next;

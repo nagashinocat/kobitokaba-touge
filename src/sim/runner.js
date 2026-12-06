@@ -1,8 +1,8 @@
-import { PARAMS, LATERAL_G, DRIFT_TURN_BONUS, DRIFT_EXIT, MIZO_TIME, BUMP_TIME, MIN_SPEED, GRAB_TIME, GRAB_KEEP } from './params.js';
+import { PARAMS, LATERAL_G, DRIFT_TURN_BONUS, DRIFT_EXIT, MIZO_TIME, BUMP_TIME, MIN_SPEED, GRAB_TIME, GRAB_KEEP, BOOST_TIME, BOOST_MIN_DRIFT, BOOST_FULL_DRIFT, BOOST_ACCEL, BOOST_CAP } from './params.js';
 
 // yaw: 道の向きに対する「進む向き」(rad, 左が正)。体の向きは yaw + slip。
 export function createRunner(animal, s, lat) {
-  return { animal, s, lat, yaw: 0, speed: 0, slip: 0, mode: 'run', timer: 0, gutterAgo: Infinity, finished: false };
+  return { animal, s, lat, yaw: 0, speed: 0, slip: 0, mode: 'run', timer: 0, gutterAgo: Infinity, finished: false, driftTime: 0, boost: 0, boostPow: 0, braceHeld: false };
 }
 
 export function inGutter(st, course) {
@@ -51,9 +51,16 @@ function substep(st, input, course, dt) {
     st.timer = DRIFT_EXIT;
   }
   if (st.mode === 'drift') {
-    if (brace) st.timer = DRIFT_EXIT;
-    else st.timer -= dt;
-    if (st.timer <= 0) st.mode = 'run';
+    if (brace) { st.timer = DRIFT_EXIT; st.driftTime = (st.driftTime ?? 0) + dt; }
+    else if (st.braceHeld && (st.driftTime ?? 0) >= BOOST_MIN_DRIFT) {
+      // ドリフトを放した瞬間: 体を立て直して、ため込んだぶん加速する
+      st.boost = BOOST_TIME;
+      st.boostPow = Math.min(1, st.driftTime / BOOST_FULL_DRIFT);
+      st.mode = 'run';
+      st.timer = 0;
+      st.driftTime = 0;
+    } else st.timer -= dt;
+    if (st.mode === 'drift' && st.timer <= 0) { st.mode = 'run'; st.driftTime = 0; }
   } else if (st.mode === 'mizo' || st.mode === 'bump' || st.mode === 'grab') {
     st.timer -= dt;
     if (st.timer <= 0) st.mode = 'run';
@@ -77,7 +84,18 @@ function substep(st, input, course, dt) {
     const room = p.topSpeed - st.speed;
     st.speed += p.accel * (1 - 0.65 * Math.abs(steer)) * dt * Math.min(1, Math.max(room, 0) / 2);
   }
-  st.speed = Math.min(Math.max(st.speed, st.mode === 'bump' ? MIN_SPEED : 0), p.topSpeed);
+  // ドリフト明けの加速
+  let cap = p.topSpeed;
+  if ((st.boost ?? 0) > 0) {
+    st.speed += BOOST_ACCEL * st.boostPow * dt;
+    st.boost -= dt;
+    cap = p.topSpeed * BOOST_CAP;
+  } else if (st.speed > p.topSpeed) {
+    st.speed = Math.max(p.topSpeed, st.speed - 3 * dt); // 最高速より速いぶんは、ゆっくり戻る
+    cap = st.speed;
+  }
+  st.speed = Math.min(Math.max(st.speed, st.mode === 'bump' ? MIN_SPEED : 0), cap);
+  st.braceHeld = !!brace;
 
   // --- 旋回 ---
   const v = Math.max(st.speed, 1);

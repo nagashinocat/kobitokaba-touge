@@ -24,7 +24,7 @@ export const HOWTO_PAGES = [
   },
   {
     title: '曲がりながら踏ん張る＝ドリフト',
-    text: 'スティックを倒したまま「踏ん張り」を押すと、4本足で横すべりしながら曲がるドリフトになります。離すと少しして元の走りに戻ります。',
+    text: 'スティックを倒したまま「踏ん張り」を押すと、4本足で横すべりしながら曲がるドリフトになります。しばらくドリフトしてから離すと、体を立て直して少し加速します。長くドリフトするほど強く加速します。',
     svg: `<svg viewBox="0 0 320 200" role="img"><path d="M30 190 Q40 60 170 50 Q300 40 300 10" stroke="#3a3c42" stroke-width="60" fill="none"/>
       <path d="M30 190 Q40 60 170 50 Q300 40 300 10" stroke="#ddd" stroke-width="2" stroke-dasharray="10 10" fill="none"/>
       <g transform="translate(120 74) rotate(-35)"><ellipse rx="26" ry="13" fill="#6b5a5e"/><circle cx="24" cy="-2" r="9" fill="#6b5a5e"/></g>

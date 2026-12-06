@@ -24,3 +24,10 @@ export const BUMP_TIME = 0.3;
 export const MIN_SPEED = 4;
 export const GRAB_TIME = 0.3; // ガードレールをつかんでいる時間（つかみ直すと延びる）
 export const GRAB_KEEP = 0.99; // つかんで回る間の速度の残り（1秒あたり）
+
+// ドリフトを放したときの加速（長くドリフトしたほど強い）
+export const BOOST_TIME = 0.8; // 秒
+export const BOOST_MIN_DRIFT = 0.4; // これより短いドリフトでは加速しない
+export const BOOST_FULL_DRIFT = 1.5; // これ以上ドリフトすると最大
+export const BOOST_ACCEL = 7; // 最大のときに足される加速 m/s²
+export const BOOST_CAP = 1.08; // 最高速の何倍まで出せるか

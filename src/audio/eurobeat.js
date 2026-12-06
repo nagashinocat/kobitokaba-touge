@@ -245,6 +245,7 @@ export function createAudio(opts = {}) {
         osc(t + d, 'sine', f * 2.76, 0.25, 0.05, { out: master, cutoff: 9000, attack: 0.002 });
       }
     },
+    boost: () => { const t = ac.currentTime; const { o } = osc(t, 'sawtooth', 220, 0.45, 0.12, { out: master, cutoff: 2500 }); o.frequency.exponentialRampToValueAtTime(660, t + 0.4); noise(t, 0.4, 'bandpass', 1800, 0.15, master); },
     count: () => osc(ac.currentTime, 'square', 880, 0.12, 0.2, { out: master }),
     go: () => osc(ac.currentTime, 'square', 1760, 0.35, 0.22, { out: master }),
     win: () => [72, 76, 79, 84].forEach((n, i) => osc(ac.currentTime + i * 0.12, 'sawtooth', mtof(n), 0.3, 0.15, { out: master })),

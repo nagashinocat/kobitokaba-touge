@@ -27,7 +27,7 @@ const css = `
 #ui .trick{position:absolute;top:28%;left:0;right:0;text-align:center;font-size:34px;font-weight:900;font-style:italic;letter-spacing:.06em;
   opacity:0;transition:opacity .25s, transform .25s;transform:scale(.8)}
 #ui .trick.show{opacity:1;transform:scale(1)}
-#ui .trick.drift{color:#8fe3ff} #ui .trick.mizo{color:#ffd36b}
+#ui .trick.drift{color:#8fe3ff} #ui .trick.mizo{color:#ffd36b} #ui .trick.boost{color:#ff9a5a}
 #ui .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
   background:rgba(5,7,13,.55);pointer-events:auto}
 #ui .title{font-size:44px;font-weight:900;font-style:italic;letter-spacing:.04em;
@@ -177,7 +177,7 @@ export function createHud(root) {
     trick(kind) {
       const el = $('.trick');
       el.className = `trick show ${kind}`;
-      el.textContent = kind === 'drift' ? 'ドリフト！' : '溝落とし！';
+      el.textContent = { drift: 'ドリフト！', mizo: '溝落とし！', boost: '加速！' }[kind] ?? '';
       clearTimeout(trickTimer);
       trickTimer = setTimeout(() => el.classList.remove('show'), 700);
     },

@@ -132,3 +132,38 @@ test('ドリフトするには遅いときに曲がりながら踏ん張ると�
   expect(st.mode).toBe('run');
   expect(st.speed).toBeLessThan(8);
 });
+
+import { BOOST_TIME, BOOST_MIN_DRIFT } from '../src/sim/params.js';
+const longStraight = buildCourse([{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -2000 }]);
+function driftThenRelease(driftSecs) {
+  // 曲がり＋踏ん張りでドリフトし、カウンターで直進を保ってから離す
+  let st = { ...createRunner('kobitokaba', 0, 0), speed: 26 };
+  let f = 0;
+  st = run(st, () => ({ steer: f++ % 2 ? 1 : -1, brace: true, tap: false }), longStraight, driftSecs);
+  return st;
+}
+
+test('ドリフトを放すと少し加速する（長くドリフトしたほど強い）', () => {
+  const st = driftThenRelease(1.2);
+  expect(st.mode).toBe('drift');
+  const v0 = st.speed;
+  const boosted = run(st, { steer: 0, brace: false, tap: false }, longStraight, BOOST_TIME);
+  const plain = run({ ...st, mode: 'run', driftTime: 0 }, { steer: 0, brace: false, tap: false }, longStraight, BOOST_TIME);
+  expect(boosted.speed - v0).toBeGreaterThan((plain.speed - v0) + 1.5);
+});
+
+test('ちょっとだけのドリフトでは加速しない', () => {
+  const st = driftThenRelease(BOOST_MIN_DRIFT * 0.5);
+  const after = run(st, { steer: 0, brace: false, tap: false }, longStraight, BOOST_TIME);
+  const noCharge = run({ ...st, driftTime: 0 }, { steer: 0, brace: false, tap: false }, longStraight, BOOST_TIME);
+  expect(after.speed).toBeCloseTo(noCharge.speed, 5);
+});
+
+test('加速しても最高速の 1.08 倍まで、そのあと最高速に戻る', () => {
+  let st = { ...driftThenRelease(1.5), speed: PARAMS.kobitokaba.topSpeed };
+  let max = 0;
+  for (let i = 0; i < 60 * 4; i++) { st = stepRunner(st, { steer: 0, brace: false, tap: false }, longStraight, 1 / 60); max = Math.max(max, st.speed); }
+  expect(max).toBeGreaterThan(PARAMS.kobitokaba.topSpeed * 1.02);
+  expect(max).toBeLessThanOrEqual(PARAMS.kobitokaba.topSpeed * 1.08 + 1e-6);
+  expect(st.speed).toBeCloseTo(PARAMS.kobitokaba.topSpeed, 0);
+});
