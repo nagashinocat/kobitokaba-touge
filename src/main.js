@@ -4,11 +4,16 @@ import { buildRoadMesh } from './view/road.js';
 import { buildCourse } from './course/course.js';
 import { latLonToLocal } from './course/geo.js';
 import { createRunner, stepRunner } from './sim/runner.js';
+import { rivalInput } from './sim/ai.js';
+import { createBattle, startRun, judgeTick, START_GAP } from './sim/battle.js';
 import { loadAnimal, animateGait, MODEL_INFO } from './anim/rig.js';
 import { attachEyes, updateEyes } from './anim/eyes.js';
 import { createControls } from './input/controls.js';
 import { createHud } from './ui/hud.js';
 import hakone from './course/data/hakone.json';
+
+const RIVAL = { name: 'rhino', label: 'サイ', skill: 0.85, intro: '直線の突進は最速。曲がるのは下手。<br>コーナーで抜け。' };
+const NAMES = { player: 'コビトカバ', rival: RIVAL.label };
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
@@ -37,7 +42,7 @@ export function followCamera(st, course, dt, snap = false) {
   const back = 4.5, up = 2.0;
   const sb = Math.max(0, st.s - back);
   // ドリフトの横滑りの 40% だけカメラを外へ振る
-  const p = course.toWorld(sb, st.lat * 0.7 - st.slip * 0.4 * back * 0.5);
+  const p = course.toWorld(sb, st.lat - st.slip * 0.4 * back * 0.5);
   const target = new THREE.Vector3(p.x, p.y + up, p.z);
   const ahead = course.toWorld(Math.min(st.s + 8, course.length), st.lat * 0.5);
   const look = new THREE.Vector3(ahead.x, ahead.y + 0.6, ahead.z);
@@ -54,41 +59,159 @@ async function start() {
   scene.add(buildRoadMesh(course));
   const hud = createHud(document.getElementById('ui'));
   const controls = createControls(canvas);
-  const player = await loadAnimal('kobitokaba');
+  hud.show('<div class="sub">読み込み中…</div>');
+  const [player, rival] = await Promise.all([loadAnimal('kobitokaba'), loadAnimal(RIVAL.name)]);
   attachEyes(player, MODEL_INFO.kobitokaba.eyeColor, { withLight: true });
-  scene.add(player.root);
+  attachEyes(rival, MODEL_INFO[RIVAL.name].eyeColor);
+  scene.add(player.root, rival.root);
 
-  const game = { course, hud, controls, player, st: createRunner('kobitokaba', 2, 0), paused: false, running: false };
+  const game = {
+    course, hud, controls, player, rival, battle: createBattle(),
+    st: createRunner('kobitokaba', START_GAP + 6, 0), rv: createRunner(RIVAL.name, 6, 1.2),
+    paused: false, phase: 'title', countdown: 0, input: null,
+  };
   window.__game = game; // デバッグ用
 
   addEventListener('resize', ctx.resize);
   addEventListener('orientationchange', () => setTimeout(ctx.resize, 200));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) game.paused = true; else { game.paused = false; last = performance.now(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) game.paused = true;
+    else { game.paused = false; last = performance.now(); }
+  });
+
+  const setupRun = () => {
+    const b = game.battle;
+    const playerLeads = b.leader === 'player';
+    game.st = createRunner('kobitokaba', playerLeads ? START_GAP + 6 : 6, playerLeads ? 0 : -1.2);
+    game.rv = createRunner(RIVAL.name, playerLeads ? 6 : START_GAP + 6, playerLeads ? 1.2 : 0);
+    game.countdown = 3;
+    game.phase = 'count';
+    controls.clear();
+    hud.hide();
+    hud.setControlsVisible(true);
+    followCamera(game.st, course, 0, true);
+  };
+  const runLabel = () => {
+    const b = game.battle;
+    return `${b.set > 1 ? `延長${b.set - 1}・` : ''}${b.run}本目 ${NAMES[b.leader]}先行`;
+  };
+  const showTitle = () => {
+    hud.setControlsVisible(false);
+    hud.show(`<div class="title">頭文字動物</div><div class="sub">コビトカバ、峠を攻める。</div>`, [
+      { label: 'はじめる', onClick: showIntro },
+    ]);
+  };
+  const showIntro = () => {
+    game.onFirstTap?.();
+    hud.show(`<div class="sub">箱根・旧道 七曲り</div><div class="big">ヌシ：${RIVAL.label}</div>
+      <div class="sub">${RIVAL.intro}</div>
+      <div class="sub" style="font-size:13px;opacity:.7">左右をおして曲がる／曲がりながら「踏ん張り」でドリフト<br>
+      カーブの内側の溝で「踏ん張り」を一瞬 → 溝落とし<br>まっすぐ「踏ん張り」→ ブレーキ</div>`, [
+      { label: '1本目へ（サイ先行）', onClick: () => {
+        // ?run=2 は確認用（2本目から始める）
+        game.battle = params.get('run') === '2' ? startRun({ ...startRun(createBattle()), results: ['draw'] }) : startRun(createBattle());
+        setupRun();
+      } },
+    ]);
+  };
+  const resultText = (r) => (r === 'player' ? 'コビトカバの勝ち！' : r === 'rival' ? `${RIVAL.label}の勝ち…` : '引き分け');
+  const showRunEnd = () => {
+    const b = game.battle;
+    const r = b.results[b.results.length - 1];
+    const nextLabel = b.run < 2 ? '2本目へ（コビトカバ先行）' : 'もう1組（延長）';
+    hud.setControlsVisible(false);
+    hud.show(`<div class="sub">${runLabel()}</div><div class="big">${resultText(r)}</div>`, [
+      { label: nextLabel, onClick: () => { game.battle = startRun(game.battle); setupRun(); } },
+    ]);
+  };
+  const showDone = () => {
+    const win = game.battle.winner === 'player';
+    hud.setControlsVisible(false);
+    hud.show(`<div class="sub">箱根・旧道 七曲り</div>
+      <div class="title" style="font-size:34px">${win ? 'ヌシを倒した！' : `${RIVAL.label}の勝ち`}</div>
+      <div class="sub">${win ? 'コビトカバが箱根の新しいヌシだ。' : 'もう一度挑もう。'}</div>`, [
+      { label: 'もう一度', onClick: () => { game.battle = startRun(createBattle()); setupRun(); } },
+    ]);
+  };
 
   placeRunner(player, game.st, course);
+  placeRunner(rival, game.rv, course);
   followCamera(game.st, course, 0, true);
-  game.running = !params.has('noauto');
+  showTitle();
 
   let last = performance.now();
   let prevMode = 'run';
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    if (!game.paused && game.running) {
-      const input = controls.read(now / 1000);
-      hud.setBrace(input.brace);
-      game.st = stepRunner(game.st, input, course, dt);
-      if (game.st.mode !== prevMode && (game.st.mode === 'drift' || game.st.mode === 'mizo')) hud.trick(game.st.mode);
-      prevMode = game.st.mode;
-      game.input = input;
-    }
+    if (!game.paused) update(dt, now / 1000);
     placeRunner(player, game.st, course);
-    animateGait(player, { ...game.st, steer: game.input?.steer ?? 0 }, now / 1000);
+    placeRunner(rival, game.rv, course);
+    const t = now / 1000;
+    animateGait(player, { ...game.st, steer: game.input?.steer ?? 0, speed: game.phase === 'title' ? 0 : game.st.speed }, t);
+    animateGait(rival, game.rv, t);
     updateEyes(player);
+    updateEyes(rival);
     followCamera(game.st, course, dt);
-    hud.setTop(`${Math.round(game.st.speed * 3.6)} km/h ・ 残り ${Math.round(course.length - game.st.s)} m`);
     renderer.render(scene, camera);
+    // 後ろから迫られているときだけ、上にバックミラーを出す（目の光が迫ってくるのが見える）
+    const behind = game.st.s - game.rv.s;
+    if ((game.phase === 'running' || game.phase === 'count') && behind > 0 && behind < 70) renderMirror();
     requestAnimationFrame(frame);
+  }
+
+  const mirrorCam = new THREE.PerspectiveCamera(50, 2.4, 0.1, 200);
+  function renderMirror() {
+    const size = renderer.getSize(new THREE.Vector2());
+    const w = Math.round(size.x * 0.6), h = Math.round(w / 2.4);
+    const x = Math.round((size.x - w) / 2), y = Math.round(size.y - h - size.y * 0.06);
+    const p = course.toWorld(game.st.s, game.st.lat);
+    const b = course.toWorld(Math.max(0, game.st.s - 20), game.st.lat * 0.5);
+    mirrorCam.position.set(p.x, p.y + player.height * 1.1, p.z);
+    mirrorCam.lookAt(b.x, b.y + 0.6, b.z);
+    renderer.setScissorTest(true);
+    renderer.setScissor(x - 3, y - 3, w + 6, h + 6);
+    renderer.setViewport(x - 3, y - 3, w + 6, h + 6);
+    renderer.setClearColor(0x222222);
+    renderer.clear();
+    renderer.setScissor(x, y, w, h);
+    renderer.setViewport(x, y, w, h);
+    renderer.render(scene, mirrorCam);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, size.x, size.y);
+  }
+
+  function update(dt, t) {
+    if (game.phase === 'count') {
+      game.countdown -= dt;
+      hud.setCount(game.countdown > 0 ? String(Math.ceil(game.countdown)) : 'GO!');
+      hud.setTop(runLabel());
+      if (game.countdown <= -0.5) { game.phase = 'running'; hud.setCount(''); }
+      if (game.countdown > 0) return;
+    }
+    if (game.phase !== 'running') return;
+    const input = controls.read(t);
+    game.input = input;
+    hud.setBrace(input.brace);
+    game.st = stepRunner(game.st, input, course, dt);
+    game.rv = stepRunner(game.rv, rivalInput(game.rv, course, RIVAL.skill), course, dt);
+    if (game.st.mode !== prevMode && (game.st.mode === 'drift' || game.st.mode === 'mizo')) game.onTrick?.(game.st.mode), hud.trick(game.st.mode);
+    if (game.st.mode === 'bump' && prevMode !== 'bump') game.onBump?.();
+    prevMode = game.st.mode;
+
+    const b = game.battle;
+    const playerLeads = b.leader === 'player';
+    const L = playerLeads ? game.st : game.rv, F = playerLeads ? game.rv : game.st;
+    game.battle = judgeTick(b, { leaderS: L.s, followerS: F.s, followerSpeed: F.speed, leaderDone: L.finished, followerDone: F.finished }, dt);
+    const gap = game.battle.lastGap;
+    const meters = Math.abs(L.s - F.s).toFixed(0);
+    const who = gap >= 0 ? NAMES[b.leader] : NAMES[playerLeads ? 'rival' : 'player'];
+    hud.setTop(`${runLabel()} ・ ${who}が ${Math.abs(gap).toFixed(1)}秒 (${meters}m) 前`);
+    if (game.battle.phase !== 'running') {
+      game.phase = 'result';
+      game.onRunEnd?.(game.battle);
+      if (game.battle.phase === 'done') showDone(); else showRunEnd();
+    }
   }
   requestAnimationFrame(frame);
 }

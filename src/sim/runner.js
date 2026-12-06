@@ -65,8 +65,9 @@ function substep(st, input, course, dt) {
   } else if (st.mode === 'drift') {
     st.speed -= (1 - p.driftGrip) * 4 * dt;
   } else {
+    // 曲がっている間は加速がにぶる（4本足で踏ん張りながら曲がるので）
     const room = p.topSpeed - st.speed;
-    st.speed += p.accel * dt * Math.min(1, Math.max(room, 0) / 2);
+    st.speed += p.accel * (steer !== 0 ? 0.35 : 1) * dt * Math.min(1, Math.max(room, 0) / 2);
   }
   st.speed = Math.min(Math.max(st.speed, st.mode === 'bump' ? MIN_SPEED : 0), p.topSpeed);
 
