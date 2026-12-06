@@ -12,6 +12,7 @@ export const PARAMS = {
   // パンダ: 溝落としの名手
   panda: { topSpeed: 32.0, accel: 9.0, grip: 1.15, driftGrip: 0.45, braceBrake: 12.5, mizoYawBoost: 1.8, mizoWindow: 0.25, turnRate: 1.5 },
   // カバ（本家）: なんでもうまい
+  legend: { topSpeed: 30.6, accel: 8.6, grip: 1.3, driftGrip: 0.45, braceBrake: 12.5, mizoYawBoost: 1.8, mizoWindow: 0.25, turnRate: 2.0 },
   kaba: { topSpeed: 29.6, accel: 9.0, grip: 1.25, driftGrip: 0.45, braceBrake: 12.5, mizoYawBoost: 1.8, mizoWindow: 0.25, turnRate: 1.5 },
 };
 

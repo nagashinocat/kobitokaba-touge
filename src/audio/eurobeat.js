@@ -20,6 +20,9 @@ export const SONGS = {
   // 碓氷峠×パンダ: せつない C マイナー Cm Ab Bb Gm | Cm Ab Bb G、ピアノの分散和音
   usui: { key: 48, bpm: 152, seed: 48, piano: 'arp', guitar: 'half', brassEvery: 4, bass: 'oct',
     chords: [[48, 51, 55], [56, 60, 63], [58, 62, 65], [55, 58, 62], [48, 51, 55], [56, 60, 63], [58, 62, 65], [55, 59, 62]] },
+  // 伝説の夜×白黒のカバ: F# マイナー F#m D E C#、いちばん速く、ブラスとヒットが毎小節
+  legend: { key: 54, bpm: 166, seed: 86, piano: 'arp', guitar: 'always', brassEvery: 2, bass: 'run', hitEvery: 2,
+    chords: [[54, 57, 61], [50, 54, 57], [52, 56, 59], [49, 53, 56], [54, 57, 61], [50, 54, 57], [52, 56, 59], [49, 53, 56]] },
   // 榛名山×カバ: 最終決戦の B マイナー Bm G A F#、ブラスとヒットが多い
   haruna: { key: 59, bpm: 162, seed: 64, piano: 'stab', guitar: 'always', brassEvery: 2, bass: 'run', hitEvery: 2,
     chords: [[59, 62, 66], [55, 59, 62], [57, 61, 64], [54, 57, 61], [59, 62, 66], [55, 59, 62], [57, 61, 64], [54, 58, 61]] },

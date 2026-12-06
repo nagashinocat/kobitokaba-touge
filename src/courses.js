@@ -16,6 +16,9 @@ export const COURSES = [
     intro: 'のんびりして見えるが、<br>実は溝落としの名手。', theme: 'usui', landmarks: ['megane-bridge'] },
   { id: 'haruna', data: haruna, rival: 'kaba', label: 'カバ', skill: 0.91, abilities: { mizo: true },
     intro: '峠の伝説。大きな本家のカバ。<br>同じカバ同士、最後の勝負。', theme: 'haruna', landmarks: ['lake'] },
+  // 5つの峠をすべて制すると現れる、伝説の夜編
+  { id: 'legend', data: { ...haruna, sub: '伝説の夜' }, rival: 'legend', label: '白黒のカバ', skill: 0.92, abilities: { mizo: true }, secret: true,
+    intro: '満月の夜にだけ現れる、白黒のコビトカバ。<br>誰も、その背中しか見たことがない。', theme: 'legend', landmarks: ['lake'], fog: [10, 90] },
 ];
 
 export const courseById = (id) => COURSES.find((c) => c.id === id);

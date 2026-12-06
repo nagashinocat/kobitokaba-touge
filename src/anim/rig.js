@@ -8,6 +8,8 @@ const BASE = import.meta.env?.BASE_URL ?? '/';
 const EXT = import.meta.env?.VITE_MODEL_EXT ?? 'glb';
 export const MODEL_INFO = {
   kobitokaba: { url: `${BASE}assets/models/kobitokaba.${EXT}`, height: 0.9, eyeColor: 0xfff1d6, body: 0x6b5a5e, eyeAt: { x: 0.2, y: 1.12, z: 0.98 } },
+  // 伝説の夜のヌシ: コビトカバのモデルを、上が白・下が黒の2トーンに塗る
+  legend: { url: `${BASE}assets/models/kobitokaba.${EXT}`, height: 0.9, eyeColor: 0xdcecff, body: 0xf2f2f2, eyeAt: { x: 0.2, y: 1.12, z: 0.98 }, paint: 'twotone' },
   rhino: { url: `${BASE}assets/models/rhino.${EXT}`, height: 1.8, eyeColor: 0xff2a2a, body: 0x7d7f84, eyeAt: { x: 0.24, y: 1.2, z: 1.02 } },
   giraffe: { url: `${BASE}assets/models/giraffe.${EXT}`, height: 4.5, eyeColor: 0x5dff7a, body: 0xd9a548, eyeAt: { x: 0.06, y: 1.6, z: 0.4 } },
   gorilla: { url: `${BASE}assets/models/gorilla.${EXT}`, height: 1.6, eyeColor: 0xb86bff, body: 0x2c2c30, eyeAt: { x: 0.07, y: 1.36, z: 0.76 } },
@@ -132,6 +134,29 @@ function fallbackAnimal(name) {
   return { root: g, legs, head, headLocal: head, forward: 1, name, height: h, rest: new Map(), axes: new Map(), fallback: true };
 }
 
+// 上半分を白、下半分を黒に塗る（もとの模様は明るさとして少し残す）
+export function paintTwoTone(model, split = 0.74) {
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingBox();
+    const bb = o.geometry.boundingBox;
+    o.material = o.material.clone();
+    o.material.onBeforeCompile = (sh) => {
+      sh.uniforms.uMinY = { value: bb.min.y };
+      sh.uniforms.uMaxY = { value: bb.max.y };
+      sh.uniforms.uSplit = { value: split };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTone;\nuniform float uMinY, uMaxY;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTone = (position.y - uMinY) / max(1e-4, uMaxY - uMinY);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone;\nuniform float uSplit;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          float up = smoothstep(uSplit - 0.015, uSplit + 0.015, vTone);
+          diffuseColor.rgb = mix(vec3(0.05), vec3(0.93), up) * (0.75 + 0.5 * lum);`);
+    };
+    o.material.needsUpdate = true;
+  });
+}
+
 export async function loadAnimal(name, loader = new GLTFLoader()) {
   const info = MODEL_INFO[name];
   try {
@@ -152,6 +177,7 @@ export async function loadAnimal(name, loader = new GLTFLoader()) {
       if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; }
     });
     if (!skinned) throw new Error('no skin');
+    if (info.paint === 'twotone') paintTwoTone(model);
     const info2 = bonesFrom(skinned.skeleton);
     const box = new THREE.Box3().setFromObject(model);
     const r = classifyBones(info2, { min: box.min.toArray(), max: box.max.toArray() });

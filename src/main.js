@@ -190,6 +190,8 @@ async function start() {
     if (!group.parent) scene.add(group);
     scene.add(player.root);
     game.def = def; game.world = group; game.backdrop = backdrop; game.worldTick = built.tick;
+    // 霧の濃さ（伝説の夜は濃い）
+    if (scene.fog) { scene.fog.near = def.fog?.[0] ?? 20; scene.fog.far = def.fog?.[1] ?? 140; }
     game.rivalColor = '#' + new THREE.Color(MODEL_INFO[def.rival].eyeColor).getHexString();
     game.rival = rivals.get(def.rival);
     scene.add(game.rival.root);
@@ -274,11 +276,14 @@ async function start() {
     const ta = mode === 'ta';
     hud.showSelect(COURSES.map((c, i) => {
       const best = bestOf(c.id);
+      const open = isUnlocked(game.progress, ids, i);
+      // 伝説の夜は、5つの峠をすべて制するまで名前もふせる
+      if (c.secret && !open) return { title: '？？？', sub: '5つの峠のヌシをすべて倒すと…', locked: true, cleared: false, onClick: () => {} };
       return {
         title: `${c.data.name}`,
         sub: ta ? `${c.data.sub}・ベスト ${best === null ? 'なし' : formatTime(best)}` : `${c.data.sub}・ヌシ：${c.label}`,
         // タイムアタックはどの峠でも走れる
-        locked: ta ? false : !isUnlocked(game.progress, ids, i), cleared: !ta && game.progress.cleared.includes(c.id),
+        locked: ta ? false : !open, cleared: !ta && game.progress.cleared.includes(c.id),
         onClick: () => enterCourse(c),
       };
     }), ta ? 'タイムアタック' : '峠をえらぶ');
@@ -351,14 +356,15 @@ async function start() {
     if (win) game.progress = saveCleared(storage, d.id, game.progress);
     const next = COURSES[idx + 1];
     const buttons = [];
-    if (win && next) buttons.push({ label: `次の峠へ（${next.data.name}）`, onClick: () => enterCourse(next) });
+    if (win && next) buttons.push({ label: next.secret ? '伝説の夜へ' : `次の峠へ（${next.data.name}）`, onClick: () => enterCourse(next) });
     buttons.push({ label: 'もう一度', onClick: () => { game.battle = startRun(createBattle()); setupRun(); } });
     buttons.push({ label: '峠選びへ', onClick: () => showSelect('battle') });
     const allClear = win && !next;
+    const legendOpen = win && next?.secret; // 5つ目を倒した: 伝説の夜編が現れる
     hud.setControlsVisible(false);
     hud.show(`<div class="sub">${d.data.name}・${d.data.sub}</div>
-      <div class="title" style="font-size:34px">${win ? (allClear ? '峠の伝説になった！' : 'ヌシを倒した！') : `${d.label}の勝ち`}</div>
-      <div class="sub">${win ? (allClear ? 'すべての峠を制した。コビトカバこそ峠の伝説だ。' : `コビトカバが${d.data.name}の新しいヌシだ。`) : 'もう一度挑もう。'}</div>`, buttons);
+      <div class="title" style="font-size:34px">${win ? (allClear ? '本当の伝説になった！' : legendOpen ? '峠の伝説になった！' : 'ヌシを倒した！') : `${d.label}の勝ち`}</div>
+      <div class="sub">${win ? (allClear ? '満月の夜の白黒のカバに勝った。もう誰も、コビトカバの前を走れない。' : legendOpen ? 'すべての峠を制した。…だが満月の夜、榛名に白黒の影が出るという。<br><b>伝説の夜編</b>が現れた。' : `コビトカバが${d.data.name}の新しいヌシだ。`) : 'もう一度挑もう。'}</div>`, buttons);
   };
 
   showTitle();

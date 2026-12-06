@@ -36,6 +36,14 @@ const THEMES = {
     lights: [{ x0: 0.15, x1: 0.3, y: 0.8, n: 260 }], // 伊香保温泉・渋川
     water: { x0: 0.3, x1: 0.56, y: 0.78 }, // 榛名湖
   },
+  // 伝説の夜: 榛名の山なみに、大きな満月と湖の霧。町の明かりはほとんど消えている
+  legend: {
+    far: { base: 0.62, peaks: [{ x: 0.8, h: 0.05, w: 0.08 }] },
+    mid: { base: 0.66, peaks: [{ x: 0.42, h: 0.2, w: 0.06, sharp: 1.1 }] },
+    lights: [{ x0: 0.15, x1: 0.3, y: 0.8, n: 40 }],
+    water: { x0: 0.3, x1: 0.56, y: 0.78 },
+    moon: 0.09, mist: true,
+  },
 };
 
 function paintTheme(w, h, theme) {
@@ -55,7 +63,13 @@ function paintTheme(w, h, theme) {
   const halo = g.createRadialGradient(mx, my, 0, mx, my, h * 0.12);
   halo.addColorStop(0, 'rgba(255,248,220,0.5)'); halo.addColorStop(1, 'rgba(255,248,220,0)');
   g.fillStyle = halo; g.fillRect(mx - h * 0.15, my - h * 0.15, h * 0.3, h * 0.3);
-  g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(mx, my, h * 0.025, 0, 7); g.fill();
+  const mr = T.moon ?? 0.025;
+  if (T.moon) { // 大きな満月の光の輪
+    const big = g.createRadialGradient(mx, my, 0, mx, my, h * mr * 4);
+    big.addColorStop(0, 'rgba(220,235,255,0.45)'); big.addColorStop(1, 'rgba(220,235,255,0)');
+    g.fillStyle = big; g.fillRect(mx - h * mr * 4, my - h * mr * 4, h * mr * 8, h * mr * 8);
+  }
+  g.fillStyle = T.moon ? '#f4f8ff' : '#fff6d8'; g.beginPath(); g.arc(mx, my, h * mr, 0, 7); g.fill();
 
   const ridge = (L, seeds) => (x) => {
     let y = L.base;
@@ -87,6 +101,11 @@ function paintTheme(w, h, theme) {
     g.lineTo(i, y * h);
   }
   g.lineTo(w, h); g.closePath(); g.fillStyle = '#0d1424'; g.fill();
+  if (T.mist) { // 湖から上がる霧
+    const m = g.createLinearGradient(0, h * 0.68, 0, h * 0.86);
+    m.addColorStop(0, 'rgba(190,205,235,0)'); m.addColorStop(0.5, 'rgba(190,205,235,0.35)'); m.addColorStop(1, 'rgba(190,205,235,0)');
+    g.fillStyle = m; g.fillRect(0, h * 0.68, w, h * 0.18);
+  }
   for (const L of T.lights) {
     for (let i = 0; i < L.n; i++) {
       const x = L.x0 + r() * (L.x1 - L.x0), y = L.y + r() * 0.05;
